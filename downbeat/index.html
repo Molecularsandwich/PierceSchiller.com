@@ -93,6 +93,32 @@ p{margin:0 0 1rem}
 .m-alert b{flex:1;min-width:10rem}
 .m-alert em{font-style:normal;background:var(--felt);color:#fff;border-radius:8px;padding:.2rem .6rem;font-weight:600;font-size:.8rem}
 
+
+/* piano: a playable keyboard under the hero */
+.stage{position:relative;background:var(--lid);padding-top:clamp(1.25rem,3vw,2rem);overflow:hidden;isolation:isolate}
+.stage:before{content:"";position:absolute;inset:0;background:radial-gradient(60rem 14rem at var(--gx,50%) 0%,#c8102e33,transparent 70%);transition:background-position .2s;z-index:-1;pointer-events:none}
+.stage-cap{display:flex;justify-content:space-between;align-items:center;gap:1rem;color:#9a9a9a;font-size:.88rem;max-width:var(--wrap);margin:0 auto 1rem;padding:0 1.25rem}
+.stage-cap b{color:#fff;font-weight:600}
+.stage-cap .mute{background:none;border:1px solid #ffffff33;color:#cfcfcf;border-radius:999px;padding:.3rem .8rem;font:inherit;cursor:pointer}
+.stage-cap .mute[aria-pressed=true]{color:#fff;border-color:var(--felt);background:#c8102e33}
+.piano{--w:clamp(30px,4.6vw,58px);--h:clamp(130px,17vw,210px);display:flex;justify-content:center;position:relative;height:var(--h);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;perspective:900px}
+.piano:after{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(#c8102e,#8e0b20);box-shadow:0 2px 10px #c8102e66;z-index:3;pointer-events:none}
+.wk{position:relative;flex:none;width:var(--w);height:100%;margin-right:2px;border-radius:0 0 8px 8px;background:linear-gradient(180deg,#e9e7e0 0%,#fff 9%,#fbfaf6 80%,#ecebe4 100%);box-shadow:inset 0 -10px 0 #dcdad2,0 6px 0 #0006;transform-origin:50% 0;transition:transform .32s cubic-bezier(.2,.9,.3,1.4),box-shadow .32s,background .32s}
+.bk{position:absolute;z-index:2;top:0;right:calc(var(--w) * -.31 - 1px);width:calc(var(--w) * .62);height:62%;border-radius:0 0 6px 6px;background:linear-gradient(180deg,#2a2a2a,#0d0d0d 85%);box-shadow:inset 0 -8px 0 #000,inset 2px 0 0 #3a3a3a,0 4px 6px #000a;transform-origin:50% 0;transition:transform .32s cubic-bezier(.2,.9,.3,1.4),box-shadow .32s,background .32s}
+.wk.on,.wk:hover:not(:has(.bk:hover)){transform:rotateX(-7deg) translateY(3px);box-shadow:inset 0 -4px 0 #dcdad2,0 2px 0 #0006;background:linear-gradient(180deg,#d9d6cc 0%,#f4f2ec 12%,#f6f4ee 80%,#e4e2da 100%);transition-duration:.06s}
+.bk.on,.bk:hover{transform:rotateX(-9deg) translateY(2px);box-shadow:inset 0 -3px 0 #000,inset 2px 0 0 #3a3a3a,0 1px 2px #000a;background:linear-gradient(180deg,#3a0a12,#1a0508 85%);transition-duration:.06s}
+.wk.on{background:linear-gradient(180deg,#f3c7cf 0%,#fde7ea 14%,#fbf1f2 80%,#ead9dc 100%)}
+.bk.on{background:linear-gradient(180deg,#c8102e,#7a0a1c 85%)}
+.wk.on:before,.bk.on:before{content:"";position:absolute;left:18%;right:18%;bottom:12%;height:5px;border-radius:9px;background:var(--felt);box-shadow:0 0 14px var(--felt);animation:glow .7s ease-out forwards}
+.bk.on:before{background:#fff;box-shadow:0 0 12px #fff}
+@keyframes glow{to{opacity:0;transform:scaleX(.3)}}
+.notes{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible}
+.notes span{position:absolute;top:38%;font-size:clamp(18px,2.2vw,26px);color:var(--felt);text-shadow:0 0 12px #c8102e88;animation:float 1.6s cubic-bezier(.2,.7,.3,1) forwards;will-change:transform,opacity}
+@keyframes float{0%{transform:translate(-50%,0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translate(calc(-50% + var(--dx)),-190px) rotate(var(--r)) scale(1.1);opacity:0}}
+.piano-edge{height:14px;background:linear-gradient(#0b0b0b,#141414)}
+@media(max-width:620px){.stage-cap span.hint{display:none}}
+@media (prefers-reduced-motion:reduce){.wk,.bk{transition:none}.notes{display:none}}
+
 /* strip */
 .strip{background:var(--lid);color:#fff;padding:1.4rem 0}
 .strip .wrap{display:flex;flex-wrap:wrap;gap:.75rem 2.25rem;justify-content:center;font-size:.95rem;color:#d6d6d6}
@@ -256,6 +282,12 @@ footer a{color:#cfcfcf}
     </figure>
   </div>
 </section>
+
+<div class="stage" id="stage">
+  <div class="stage-cap"><span><b>Go ahead, play.</b> <span class="hint">Drag across the keys, or type A to K.</span></span><button class="mute" type="button" aria-pressed="false">Sound on</button></div>
+  <div class="piano" id="piano" role="group" aria-label="Playable piano keyboard"><div class="notes" aria-hidden="true"></div></div>
+  <div class="piano-edge" aria-hidden="true"></div>
+</div>
 
 <div class="strip" aria-label="Highlights">
   <div class="wrap">
@@ -507,6 +539,95 @@ footer a{color:#cfcfcf}
   });
   document.getElementById("yr").textContent = new Date().getFullYear();
 })();
+
+(function () {
+  var piano = document.getElementById('piano'), stage = document.getElementById('stage');
+  if (!piano) return;
+  var notesLayer = piano.querySelector('.notes'), muteBtn = stage.querySelector('.mute');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var WHITE = [0, 2, 4, 5, 7, 9, 11], HAS_BLACK = { 0: 1, 2: 1, 5: 1, 7: 1, 9: 1 };
+  var keys = {}, octaves = 3, base = 48; // C3
+
+  // Build the keys. Each white key holds the black key that sits to its right.
+  for (var o = 0; o < octaves; o++) WHITE.forEach(function (n) {
+    var midi = base + o * 12 + n, w = document.createElement('div');
+    w.className = 'wk'; w.dataset.m = midi; keys[midi] = w;
+    if (HAS_BLACK[n]) { var b = document.createElement('div'); b.className = 'bk'; b.dataset.m = midi + 1; keys[midi + 1] = b; w.appendChild(b); }
+    piano.insertBefore(w, notesLayer);
+  });
+  var top = document.createElement('div'); top.className = 'wk'; top.dataset.m = base + octaves * 12; keys[base + octaves * 12] = top; piano.insertBefore(top, notesLayer);
+
+  // Hide keys that don't fit, keeping the keyboard centered on middle C.
+  function fit() {
+    var all = piano.querySelectorAll('.wk'), wkW = all[0].getBoundingClientRect().width + 2, fitN = Math.floor(stage.clientWidth / wkW) + 2;
+    var mid = 7, from = Math.max(0, Math.round(mid + (all.length - mid * 2) / 2 - fitN / 2));
+    all.forEach(function (k, i) { k.style.display = (all.length <= fitN || (i >= from && i < from + fitN)) ? '' : 'none'; });
+  }
+  fit(); window.addEventListener('resize', fit);
+
+  // Sound: a soft piano-ish tone from Web Audio, only after the visitor turns it on or plays.
+  var ctx = null, soundOn = false;
+  function audio() { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (ctx && ctx.state === 'suspended') ctx.resume(); return ctx; }
+  function tone(midi) {
+    if (!soundOn || !audio()) return;
+    var f = 440 * Math.pow(2, (midi - 69) / 12), t = ctx.currentTime, g = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(Math.min(6000, f * 8), t); lp.frequency.exponentialRampToValueAtTime(f * 2, t + 1.2);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    [[1, 'triangle', 1], [2, 'sine', 0.35], [3, 'sine', 0.12]].forEach(function (h) {
+      var o = ctx.createOscillator(), og = ctx.createGain(); o.type = h[1]; o.frequency.value = f * h[0]; og.gain.value = h[2];
+      o.connect(og); og.connect(lp); o.start(t); o.stop(t + 1.9);
+    });
+    lp.connect(g); g.connect(ctx.destination);
+  }
+  muteBtn.addEventListener('click', function () { soundOn = !soundOn; muteBtn.setAttribute('aria-pressed', soundOn); muteBtn.textContent = soundOn ? 'Sound off' : 'Sound on'; if (soundOn) audio(); });
+
+  // Press a key: animate it, light the stage under it, float a note up.
+  var GLYPHS = ['♪', '♫', '♩', '♬'];
+  function press(midi, fromUser) {
+    var k = keys[midi]; if (!k || k.offsetParent === null) return;
+    k.classList.remove('on'); void k.offsetWidth; k.classList.add('on');
+    if (k.classList.contains('bk')) k.parentNode.classList.add('has-on');
+    clearTimeout(k._t); k._t = setTimeout(function () { k.classList.remove('on'); if (k.parentNode.classList) k.parentNode.classList.remove('has-on'); }, 260);
+    var r = k.getBoundingClientRect(), pr = piano.getBoundingClientRect(), x = r.left + r.width / 2 - pr.left;
+    stage.style.setProperty('--gx', (x / pr.width * 100).toFixed(1) + '%');
+    if (fromUser) tone(midi);
+    if (reduce) return;
+    var n = document.createElement('span'); n.textContent = GLYPHS[(midi * 7) % 4];
+    n.style.left = x + 'px'; n.style.setProperty('--dx', (Math.random() * 60 - 30).toFixed(0) + 'px'); n.style.setProperty('--r', (Math.random() * 40 - 20).toFixed(0) + 'deg');
+    notesLayer.appendChild(n); setTimeout(function () { n.remove(); }, 1700);
+  }
+
+  // Pointer: press on down, glide across keys while held (mouse or finger).
+  var down = false, last = null;
+  function keyAt(x, y) { var el = document.elementFromPoint(x, y); return el && el.closest && el.closest('.bk, .wk'); }
+  function hit(e) { var k = keyAt(e.clientX, e.clientY); if (k && k !== last && piano.contains(k)) { last = k; press(+k.dataset.m, true); } }
+  piano.addEventListener('pointerdown', function (e) { stopIdle(); if (!soundOn && !ctx) { soundOn = true; muteBtn.setAttribute('aria-pressed', true); muteBtn.textContent = 'Sound off'; } down = true; last = null; hit(e); });
+  piano.addEventListener('pointermove', function (e) {
+    if (down) return hit(e);
+    if (e.pointerType === 'mouse') { var k = keyAt(e.clientX, e.clientY); if (k && k !== last && piano.contains(k)) { last = k; stopIdle(); press(+k.dataset.m, false); } }
+  });
+  window.addEventListener('pointerup', function () { down = false; });
+  piano.addEventListener('pointerleave', function () { last = null; });
+
+  // Computer keyboard: A W S E D F T G Y H U J K = one octave from middle C.
+  var MAP = 'awsedftgyhujk';
+  document.addEventListener('keydown', function (e) {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target.tagName)) return;
+    var i = MAP.indexOf(e.key.toLowerCase()); if (i < 0) return;
+    var r = piano.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    stopIdle(); press(60 + i, true);
+  });
+
+  // Idle: the keyboard plays a slow arpeggio by itself until someone touches it.
+  var idle = null, step = 0;
+  var PHRASE = [60, 64, 67, 72, 76, 72, 67, 64, 57, 60, 64, 69, 72, 69, 64, 60, 53, 57, 60, 65, 69, 65, 60, 57, 55, 59, 62, 67, 71, 67, 62, 59];
+  function startIdle() { if (reduce || idle) return; idle = setInterval(function () { press(PHRASE[step++ % PHRASE.length], false); }, 230); }
+  function stopIdle() { clearInterval(idle); idle = null; }
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting && !piano.dataset.touched) startIdle(); else stopIdle(); }); }, { threshold: 0.4 }).observe(piano);
+  piano.addEventListener('pointerdown', function () { piano.dataset.touched = 1; }, { once: true });
+  document.addEventListener('keydown', function (e) { if (MAP.indexOf(e.key.toLowerCase()) >= 0) piano.dataset.touched = 1; });
+})();
+
 </script>
 </body>
 </html>
