@@ -196,7 +196,7 @@ var Logic = (function () {
     minWaitHours: 3,          // always give families at least this long to reply
     autoComplete: true,       // mark confirmed lessons complete after they end
     chargeOnComplete: true,   // add the lesson fee to the family balance when complete
-    defaultRate: 60, defaultMinutes: 45,
+    defaultRate: 45, defaultMinutes: 30,
     bufferMin: 10, slotStepMin: 15, minNoticeHours: 24,
     bookingMode: 'request',   // 'request' = teacher approves | 'instant' = auto-book
     bookingHorizonDays: 21, maxDetourMin: 20,
@@ -329,8 +329,8 @@ var Logic = (function () {
     list.forEach(function (o) {
       var oa = minOfDay(o.start), ob = oa + +o.minutes, nm = (lessonStudent(db, o) || {}).name;
       if (oa < b && ob > a) warnings.push('Overlaps ' + nm + ' at ' + fmtTime(o.start) + '.');
-      else if (ob <= a && ob + drive(lessonPoint(db, o), P) + +s.bufferMin > a) warnings.push('Tight: only ' + (a - ob) + ' min after ' + nm + ', drive is ~' + drive(lessonPoint(db, o), P) + ' min.');
-      else if (oa >= b && b + drive(P, lessonPoint(db, o)) + +s.bufferMin > oa) warnings.push('Tight: only ' + (oa - b) + ' min before ' + nm + ', drive is ~' + drive(P, lessonPoint(db, o)) + ' min.');
+      else if (ob <= a && ob + drive(lessonPoint(db, o), P) + (drive(lessonPoint(db, o), P) ? +s.bufferMin : 0) > a) warnings.push('Tight: only ' + (a - ob) + ' min after ' + nm + ', drive is ~' + drive(lessonPoint(db, o), P) + ' min.');
+      else if (oa >= b && b + drive(P, lessonPoint(db, o)) + (drive(P, lessonPoint(db, o)) ? +s.bufferMin : 0) > oa) warnings.push('Tight: only ' + (oa - b) + ' min before ' + nm + ', drive is ~' + drive(P, lessonPoint(db, o)) + ' min.');
     });
     var wd = parseLocal(l.start).getDay();
     var inWindow = db.availability.some(function (w) { return +w.weekday === wd && hm(w.start) <= a && hm(w.end) >= b; });
@@ -346,7 +346,7 @@ var Logic = (function () {
       var gap = prevEnd == null ? null : minOfDay(l.start) - prevEnd;
       totalDrive += d;
       stops.push({ lessonId: l.id, start: l.start, minutes: +l.minutes, status: l.status, student: st ? st.name : '?', family: f ? f.guardian : '', familyId: f ? f.id : '',
-        address: f ? f.address : '', lat: P.lat, lng: P.lng, driveMin: d, km: km(prev, P), gapMin: gap, tight: gap != null && gap < d + +s.bufferMin, sameStop: d === 0 && i > 0 });
+        address: f ? f.address : '', lat: P.lat, lng: P.lng, driveMin: d, km: km(prev, P), gapMin: gap, tight: gap != null && gap < d + (d ? +s.bufferMin : 0), sameStop: d === 0 && i > 0 });
       prev = P; prevEnd = minOfDay(l.start) + +l.minutes;
     });
     var back = list.length && home.lat != null ? drive(prev, home) : 0;
@@ -377,6 +377,8 @@ var Logic = (function () {
       var windows = db.availability.filter(function (w) { return +w.weekday === wd; });
       if (!windows.length) continue;
       var list = dayLessons(db, key, opts.excludeLessonId);
+      // One lesson per student per day (a moved lesson's own day stays open via excludeLessonId).
+      if (st && list.some(function (x) { return x.studentId === st.id; })) continue;
       windows.forEach(function (w) {
         for (var t = hm(w.start); t + minutes <= hm(w.end); t += step) {
           var startS = key + 'T' + hmStr(t);
@@ -391,8 +393,8 @@ var Logic = (function () {
           if (clash) continue;
           var prevPt = prev ? lessonPoint(db, prev) : home, nextPt = next ? lessonPoint(db, next) : home;
           var dIn = drive(prevPt, P), dOut = drive(P, nextPt);
-          if (prev && minOfDay(prev.start) + +prev.minutes + dIn + buffer > t) continue;
-          if (next && end + dOut + buffer > minOfDay(next.start)) continue;
+          if (prev && minOfDay(prev.start) + +prev.minutes + dIn + (dIn ? buffer : 0) > t) continue;
+          if (next && end + dOut + (dOut ? buffer : 0) > minOfDay(next.start)) continue;
           var detour;
           if (!prev && !next) detour = home.lat == null ? 0 : dIn + dOut;
           else detour = (prev || home.lat != null ? dIn : 0) + (next || home.lat != null ? dOut : 0) - ((prev || home.lat != null) && (next || home.lat != null) ? drive(prevPt, nextPt) : 0);
@@ -753,31 +755,30 @@ if (typeof module !== 'undefined') module.exports = Logic;
 /* Downbeat demo backend: runs the same Logic in the browser with sample data, so the app can be tried without Google. */
 var Demo = (function () {
   'use strict';
-  var KEY = 'downbeat-demo-brookline-v1', state = null;
+  var KEY = 'downbeat-demo-brookline-v2', state = null;
   var BASE = 'https://script.google.com/macros/s/YOUR-DEPLOYMENT-ID/exec';
 
   function seed() {
     var L = Logic, now = new Date();
     var db = { settings: {}, families: [], students: [], lessons: [], availability: [], requests: [], ledger: [] };
     db.settings = { teacherName: 'Ms. Rivera', studioName: 'Rivera Piano Studio', teacherEmail: 'teacher@example.com', teacherPhone: '(617) 555-0142',
-      homeAddress: 'Druce St, Brookline, MA', homeLat: 42.3337, homeLng: -71.1393, venmo: 'rivera-piano', paypal: 'riverapiano', zelle: 'teacher@example.com' };
+      homeAddress: 'Druce St, Brookline, MA', homeLat: 42.3337, homeLng: -71.1393, defaultMinutes: 30, defaultRate: 45, venmo: 'rivera-piano', paypal: 'riverapiano', zelle: 'teacher@example.com' };
     var fams = [
-      ['Laura Bennett', 'Aspinwall Hill, Brookline, MA', 42.3366, -71.1300, 'email', [['Maya', 'Intermediate', 45, 60]]],
-      ['David Reyes', 'Coolidge Corner, Brookline, MA', 42.3424, -71.1216, 'text', [['Jacob', 'Beginner', 30, 45]]],
       ['Nina Park', 'Fisher Hill, Brookline, MA', 42.3348, -71.1365, 'both', [['Atlas', 'Beginner', 30, 45]]],
-      ['Sam Whitfield', 'Brookline Reservoir, Brookline, MA', 42.3290, -71.1440, 'email', [['JackJack', 'New student', 30, 45]]]
+      ['Sam Whitfield', 'Brookline Reservoir, Brookline, MA', 42.3290, -71.1440, 'email', [['JackJack', 'Beginner', 30, 45]]],
+      ['David Reyes', 'Coolidge Corner, Brookline, MA', 42.3424, -71.1216, 'text', [['Jacob', 'Beginner', 30, 45], ['JB', 'Beginner', 30, 45]]],
+      ['Laura Bennett', 'Aspinwall Hill, Brookline, MA', 42.3366, -71.1300, 'email', [['Maya', 'Intermediate', 30, 45]]]
     ];
     var sid = {};
     fams.forEach(function (x, i) {
       var f = { id: 'f' + i, token: 'demo' + i + 'tok', guardian: x[0], guardian2: '', email: x[0].split(' ')[0].toLowerCase() + '@example.com', email2: '',
         phone: '(617) 555-01' + (10 + i), phone2: '', address: x[1], lat: x[2], lng: x[3], contactPref: x[4], notes: '' };
       db.families.push(f);
-      x[5].forEach(function (s, j) { var st = { id: 's' + i + j, familyId: f.id, name: s[0], level: s[1], minutes: s[2], rate: s[3], active: true, notes: '' }; db.students.push(st); sid[s[0].split(' ')[0]] = st.id; });
+      x[5].forEach(function (s, j) { var st = { id: 's' + i + j, familyId: f.id, name: s[0], level: s[1], minutes: s[2], rate: s[3], active: true, notes: '' }; db.students.push(st); sid[s[0]] = st.id; });
     });
     [1, 2, 3, 4, 5].forEach(function (d) { db.availability.push({ id: 'a' + d, weekday: d, start: '15:00', end: '19:30', note: '' }); });
     db.availability.push({ id: 'a6', weekday: 6, start: '09:00', end: '13:00', note: '' });
-    var weekly = [[1, '15:30', 'Maya'], [1, '16:30', 'Jacob'], [2, '15:45', 'Atlas'], [2, '16:45', 'JackJack'],
-      [3, '15:30', 'Maya'], [4, '15:30', 'Jacob'], [4, '16:30', 'Atlas'], [5, '15:45', 'JackJack'], [6, '10:00', 'Maya']];
+    var weekly = [[1, '15:30', 'Jacob'], [1, '16:00', 'JB'], [4, '15:30', 'Atlas'], [4, '16:30', 'JackJack'], [4, '17:30', 'Maya']];
     var monday = L.addDays(now, -((now.getDay() + 6) % 7));
     var nowS = L.fmtLocal(now);
     weekly.forEach(function (w, wi) {
@@ -800,9 +801,9 @@ var Demo = (function () {
       if (past) past.notes = notes[n];
     });
     // Payments: most families paid everything older than ~9 days.
-    var methods = ['Venmo', 'Zelle', 'Check', 'Venmo', 'PayPal', 'Zelle', 'Venmo', 'Cash'];
+    var methods = ['Venmo', 'Zelle', 'Check', 'Venmo'];
     db.families.forEach(function (f, i) {
-      if (f.id === 'f1') return; // Reyes family has an open balance
+      if (f.id === 'f1') return; // Whitfields have an open balance
       var cutoff = L.dayKey(L.addDays(now, -9)), owed = 0;
       db.ledger.forEach(function (e) { if (e.familyId === f.id && e.kind === 'charge' && e.date < cutoff) owed += +e.amount; });
       if (owed) db.ledger.push({ id: 'p' + i, familyId: f.id, date: cutoff, kind: 'payment', description: 'Payment', amount: owed, method: methods[i], status: 'posted', lessonId: '' });
@@ -819,12 +820,12 @@ var Demo = (function () {
     if (conf[1]) { conf[1].status = 'confirmed'; conf[1].confirmedVia = 'family'; conf[1].confirmedAt = nowS; }
     var quiet = conf[0] || upcoming[0];
     if (quiet) { quiet.status = 'needs_call'; quiet.confirmSentAt = L.fmtLocal(L.addDays(now, -1)); }
-    // An open reschedule request from the Parks.
-    var arjun = upcoming.filter(function (l) { return l.studentId === sid.Atlas && l.status !== 'needs_call'; })[0];
+    // An open reschedule request from the Bennetts.
+    var arjun = upcoming.filter(function (l) { return l.studentId === sid.Maya && l.status !== 'needs_call'; })[0];
     if (arjun) {
       var opts = L.handle(db, ctxFor(s), 'teacher', 'findSlots', [arjun.studentId, { excludeLessonId: arjun.id, limit: 30 }]);
       var pick = opts.filter(function (o) { return o.start.slice(0, 10) !== arjun.start.slice(0, 10); })[0];
-      if (pick) db.requests.push({ id: 'q1', familyId: 'f2', studentId: arjun.studentId, type: 'reschedule', lessonId: arjun.id, start: pick.start, minutes: arjun.minutes, note: 'Soccer practice moved this week. Sorry!', late: false, status: 'open', created: nowS });
+      if (pick) db.requests.push({ id: 'q1', familyId: 'f3', studentId: arjun.studentId, type: 'reschedule', lessonId: arjun.id, start: pick.start, minutes: arjun.minutes, note: 'Soccer practice moved this week. Sorry!', late: false, status: 'open', created: nowS });
     }
     return s;
   }
