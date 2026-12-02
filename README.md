@@ -10,6 +10,9 @@ index.html              the page
 assets/css/styles.css   all styles, including the gel
 assets/js/main.js       builds the email link, sets the footer year
 assets/img/favicon.svg  tab icon
+atlas/                  side projects (Cyber Goose game)
+downbeat/index.html     Downbeat product page
+downbeat/demo/          Downbeat clickable demo, sample data in the browser
 robots.txt, sitemap.xml search engine basics
 .nojekyll               tells Pages to serve files as-is
 ```

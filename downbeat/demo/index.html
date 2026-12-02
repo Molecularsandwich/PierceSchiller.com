@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downbeat demo // Try the scheduler</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm working tool for a busy piano teacher; plain words, big times, nothing ornamental.
+   IDEA: the piano itself; a lacquer-black lid on top, ivory keys underneath, a felt-red hammer for anything needing action.
+   PICTURE: the live schedule (week grid, today's route, the families map) is the picture.
+   COLOUR and TYPE: white keys, black lacquer bar, felt red #c8102e accent; Instrument Sans, tabular figures for times and money.
+   LAYOUT: top bar plus tabs on wide screens, bottom tab bar on phones; one column of cards under 700px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#111113);--ink:light-dark(#151515,#f1f1f1);--sub:light-dark(#5f6168,#a4a6ad);
+ --line:light-dark(#e3e3e0,#2b2c30);--key:light-dark(#f6f5f1,#1b1c1f);--lid:#141414;--felt:#c8102e;--felt-ink:light-dark(#b00e28,#ff6b7f);
+ --ok:light-dark(#1f7a4d,#5fd39a);--wait:light-dark(#9a6200,#f0b54d);--call:light-dark(#c8102e,#ff6b7f);--muted:light-dark(#8a8c92,#7d8087);
+ --okbg:light-dark(#e6f4ec,#14301f);--waitbg:light-dark(#fdf1dc,#33280f);--callbg:light-dark(#fde7ea,#3a1218);--schbg:light-dark(#eef0f4,#23262d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:84px}
+button,input,select,textarea{font:inherit;color:inherit}
+.num,.t{font-variant-numeric:tabular-nums;white-space:nowrap}
+a{color:var(--felt-ink)}
+header.top{background:var(--lid);color:#fff;position:sticky;top:0;z-index:20}
+.bar{display:flex;align-items:center;gap:16px;padding:12px max(4vw,16px);max-width:1280px;margin:0 auto}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.brand small{font-weight:500;font-size:14px;color:#b9b9b9}
+.keys{height:10px;background:repeating-linear-gradient(90deg,#fff 0 22px,#d9d9d4 22px 23px);position:relative}
+.keys:after{content:"";position:absolute;inset:0 0 3px 0;background:repeating-linear-gradient(90deg,transparent 0 15px,#141414 15px 29px,transparent 29px 46px,#141414 46px 60px,transparent 60px 69px,transparent 69px 84px,#141414 84px 98px,transparent 98px 115px,#141414 115px 129px,transparent 129px 146px,#141414 146px 160px,transparent 160px 161px);background-size:161px 100%}
+nav.tabs{display:flex;gap:4px;margin-left:auto}
+nav.tabs button{background:none;border:0;color:#cfcfcf;padding:10px 14px;border-radius:8px;cursor:pointer;min-height:44px;font-weight:500}
+nav.tabs button[aria-current=true]{background:#2a2a2a;color:#fff}
+nav.tabs .badge{background:var(--felt);color:#fff;border-radius:10px;font-size:12px;padding:1px 7px;margin-left:6px}
+@media(max-width:760px){nav.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--lid);justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:0;z-index:30}
+ nav.tabs button{font-size:13px;padding:8px 6px;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px}nav.tabs .badge{margin:0;position:absolute;transform:translate(16px,-6px)}nav.tabs button{position:relative}}
+.demo{background:var(--key);border-bottom:1px solid var(--line)}
+.demo .bar{flex-wrap:wrap;gap:8px;padding-block:8px;font-size:14px}
+.demo b{font-weight:600}
+main{max-width:1280px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:21px;margin:30px 0 12px;letter-spacing:-.01em}
+h3{font-size:17px;margin:0 0 4px}
+.lede{color:var(--sub);margin:0 0 20px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{background:var(--key)}
+.btn.primary{background:var(--felt);border-color:var(--felt);color:#fff}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.small{min-height:36px;padding:6px 12px;font-size:14px}
+.btn.link{border:0;background:none;color:var(--felt-ink);padding:6px 8px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,nav.tabs button:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg)}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.chip:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.st-confirmed{color:var(--ok);background:var(--okbg)}.st-reminded{color:var(--wait);background:var(--waitbg)}.st-needs_call{color:var(--call);background:var(--callbg)}
+.st-scheduled{color:var(--sub);background:var(--schbg)}.st-completed,.st-no_show,.st-cancelled{color:var(--muted);background:var(--schbg)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 6px}
+.stat{background:var(--key);border-radius:14px;padding:14px 16px}
+.stat .v{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .k{color:var(--sub);font-size:14px}
+.split{display:grid;gap:24px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media(max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li.stop{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.timeline li.stop:hover .who{text-decoration:underline}
+.timeline .t{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.timeline .t small{display:block;font-size:13px;font-weight:500;color:var(--sub);letter-spacing:0}
+.timeline .who{font-weight:600;font-size:17px}
+.timeline .meta{color:var(--sub);font-size:14px}
+.timeline li.gap{font-size:14px;color:var(--sub);padding:2px 0 2px 110px}
+.timeline li.gap.tight{color:var(--call);font-weight:600}
+.action{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--line)}
+.action .what{font-weight:600}
+.action .why{color:var(--sub);font-size:14px}
+.empty{color:var(--sub);padding:18px;border:1px dashed var(--line);border-radius:12px;text-align:center}
+/* week grid */
+.wk{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.wk .hd{padding:10px 8px;font-weight:600;font-size:14px;border-bottom:1px solid var(--line);background:var(--key);text-align:center}
+.wk .hd.today{color:var(--felt-ink)}
+.wk .col{position:relative;border-left:1px solid var(--line)}
+.wk .hrs{position:relative}
+.wk .hr{position:absolute;left:0;right:0;border-top:1px solid var(--line);font-size:11px;color:var(--sub);padding:1px 4px}
+.wk .avail{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,transparent 0 7px,light-dark(#f1f0eb,#1c1d21) 7px 8px);background-color:light-dark(#fbfaf7,#16171a)}
+.wk .ls{position:absolute;left:4px;right:4px;border-radius:8px;padding:3px 6px;font-size:12px;line-height:1.2;overflow:hidden;cursor:pointer;border:1px solid transparent;text-align:left}
+.wk .ls b{display:block;font-size:12.5px}
+.wk .ls.st-confirmed{border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+.wk .ls.st-needs_call{border-color:var(--call)}
+.wk .ls:before{display:none}
+.agenda{display:none}
+@media(max-width:760px){.wk{display:none}.agenda{display:block}}
+.agenda h3{margin:18px 0 4px;font-size:15px;color:var(--sub)}
+.arow{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.arow .t{font-weight:700;font-size:18px}
+[hidden]{display:none!important}
+.prow{grid-template-columns:64px minmax(0,1fr) auto}
+@media(max-width:600px){.prow{grid-template-columns:56px minmax(0,1fr)}.prow .acts{grid-column:2}}
+/* map */
+.fig{position:relative;min-height:380px;border-radius:14px;overflow:hidden;background:var(--key);border:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig img{width:100%;display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin-top:8px}
+/* tables */
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:600}
+td.r,th.r{text-align:right}
+pre,.scroll{overflow-x:auto}
+/* forms */
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+label span.h{font-weight:400;color:var(--sub);font-size:13px}
+input,select,textarea{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px;width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--felt)}
+label.check{display:flex;align-items:center;gap:10px;font-weight:500}
+textarea{min-height:84px;resize:vertical}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid3{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:600px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 16px;display:grid;gap:12px}
+legend{font-weight:700;padding:0 6px}
+.srow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 90px 90px auto;gap:8px;align-items:end}
+@media(max-width:600px){.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px 0;border-top:1px solid var(--line)}}
+.arow2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+/* modal + toast */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0}
+@media(min-width:700px){.ov{align-items:center;padding:24px}}
+.modal{background:var(--bg);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal{border-radius:18px}}
+.modal .x{float:right}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:60;max-width:min(560px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.warn{background:var(--waitbg);color:var(--wait);border-radius:10px;padding:10px 12px;font-size:14px}
+.ok{background:var(--okbg);color:var(--ok);border-radius:10px;padding:10px 12px}
+/* slots */
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.days button{scroll-snap-align:start;flex:none;min-width:78px;min-height:60px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;line-height:1.2}
+.days button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days small{display:block;font-size:12px;opacity:.75}
+.times{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.times button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-variant-numeric:tabular-nums;font-weight:600}
+.times button.great{border-color:var(--ok)}
+.times button[aria-pressed=true]{background:var(--felt);color:#fff;border-color:var(--felt)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:4px}
+.sugg{display:grid;gap:6px;margin-top:8px}
+.sugg button{display:flex;justify-content:space-between;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;min-height:44px}
+.sugg button:hover{background:var(--key)}
+.out{display:grid;gap:10px}
+.out .card{font-size:14px}
+.out pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,monospace;margin:8px 0 0;color:var(--sub);overflow-wrap:anywhere}
+/* parent */
+.hero{background:var(--lid);color:#fff;border-radius:18px;padding:22px;display:grid;gap:10px}
+.hero .when{font-size:clamp(26px,5vw,38px);font-weight:700;line-height:1.08;letter-spacing:-.02em}
+.hero .chip{background:#ffffff1f;color:#fff}
+.hero .btn{border-color:#ffffff40;background:transparent;color:#fff}
+.hero .btn.primary{background:var(--felt);border-color:var(--felt)}
+.big{font-size:40px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.muted{color:var(--sub)}
+.loading{padding:60px 0;text-align:center;color:var(--sub)}
+@media (prefers-reduced-motion:no-preference){.modal{animation:up .18s ease-out}@keyframes up{from{transform:translateY(16px);opacity:.6}to{transform:none;opacity:1}}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--sub);font-size:13px}.stack td:empty{display:none}.stack td.r{text-align:start}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div class="brand">Downbeat <small id="studio"></small></div>
+    <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  </div>
+  <div class="keys" aria-hidden="true"></div>
+</header>
+<div class="demo" id="demo" hidden></div>
+<main id="app"><div class="loading">Loading your schedule…</div></main>
+<div id="layer"></div>
+
+<script>/*
+ * Downbeat — scheduling logic shared by the Google Apps Script server and the browser demo.
+ * Pure functions over a `db` object. Side effects (email, text, calendar) are returned as
+ * `ctx.effects` and carried out by the host (Code.gs on Google, demo.js in the browser).
+ *
+ * db = { settings:{}, families:[], students:[], lessons:[], availability:[], requests:[], ledger:[] }
+ * Times are local wall-clock strings "YYYY-MM-DDTHH:MM" in the teacher's time zone.
+ */
+var Logic = (function () {
+  'use strict';
+
+  var DEFAULT_SETTINGS = {
+    teacherName: 'Your Name', studioName: 'Piano Studio', teacherEmail: '', teacherPhone: '',
+    homeAddress: '', homeLat: '', homeLng: '',
+    reminderHours: 48,        // send confirmation request this many hours before
+    escalateHours: 24,        // if no reply by this many hours before, flag "call needed"
+    minWaitHours: 3,          // always give families at least this long to reply
+    autoComplete: true,       // mark confirmed lessons complete after they end
+    chargeOnComplete: true,   // add the lesson fee to the family balance when complete
+    defaultRate: 60, defaultMinutes: 45,
+    bufferMin: 10, slotStepMin: 15, minNoticeHours: 24,
+    bookingMode: 'request',   // 'request' = teacher approves | 'instant' = auto-book
+    bookingHorizonDays: 21, maxDetourMin: 20,
+    cancelNoticeHours: 24, blockedDates: '',
+    venmo: '', paypal: '', zelle: '', cardLink: '',
+    policy: 'Please cancel at least 24 hours ahead. Late cancellations are billed at the full lesson rate.',
+    units: 'mi', syncCalendar: true, calendarInvites: false, textReminders: false
+  };
+
+  var STATUS_LABEL = {
+    scheduled: 'Scheduled', reminded: 'Awaiting reply', confirmed: 'Confirmed', needs_call: 'Call needed',
+    completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show'
+  };
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // ---------- small helpers ----------
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function uid(p) { return p + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
+  function newToken() { var s = ''; for (var i = 0; i < 4; i++) s += Math.random().toString(36).slice(2, 8); return s; }
+  function parseLocal(s) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(String(s || ''));
+    if (!m) return null;
+    return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+  }
+  function fmtLocal(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function dayKey(d) { return fmtLocal(d).slice(0, 10); }
+  function addMin(s, m) { return fmtLocal(new Date(parseLocal(s).getTime() + m * 60000)); }
+  function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return x; }
+  function hm(t) { var p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
+  function hmStr(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
+  function minOfDay(s) { return hm(s.slice(11, 16)); }
+  function fmtTime(s) {
+    var h = +s.slice(11, 13), m = s.slice(14, 16);
+    return ((h + 11) % 12 + 1) + ':' + m + (h < 12 ? ' am' : ' pm');
+  }
+  function fmtWhen(s) {
+    var d = parseLocal(s);
+    return DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ' at ' + fmtTime(s);
+  }
+  function money(n) { return '$' + (Math.round((+n || 0) * 100) / 100).toFixed(2); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+  function settings(db) { var s = {}, k; for (k in DEFAULT_SETTINGS) s[k] = DEFAULT_SETTINGS[k]; for (k in (db.settings || {})) if (db.settings[k] !== '' && db.settings[k] != null) s[k] = db.settings[k]; return s; }
+  function bool(v) { return v === true || v === 'true' || v === 1 || v === '1'; }
+  function fail(msg) { throw new Error(msg); }
+
+  // ---------- geography ----------
+  function point(lat, lng, address) {
+    if (lat === '' || lat == null || lng === '' || lng == null || isNaN(+lat) || isNaN(+lng)) return { lat: null, lng: null, address: address || '' };
+    return { lat: +lat, lng: +lng, address: address || '' };
+  }
+  function famPoint(f) { return f ? point(f.lat, f.lng, f.address) : point(); }
+  function homePoint(s) { return point(s.homeLat, s.homeLng, s.homeAddress); }
+  function km(a, b) {
+    if (!a || !b || a.lat == null || b.lat == null) return null;
+    var R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  // Rough suburban drive time: road distance ~1.35x straight line at ~32 km/h, plus parking.
+  function drive(a, b) {
+    var d = km(a, b);
+    if (d == null) return 12;
+    if (d < 0.05) return 0;
+    return Math.round(d * 1.35 / 32 * 60 + 3);
+  }
+
+  // ---------- lookups ----------
+  function lessonStudent(db, l) { return byId(db.students, l.studentId); }
+  function lessonFamily(db, l) { var s = lessonStudent(db, l); return s ? byId(db.families, s.familyId) : null; }
+  function lessonPoint(db, l) { return famPoint(lessonFamily(db, l)); }
+  function lessonEnd(l) { return addMin(l.start, +l.minutes); }
+  function isLive(l) { return l.status !== 'cancelled'; }
+  function dayLessons(db, key, excludeId) {
+    return db.lessons.filter(function (l) { return l.start.slice(0, 10) === key && isLive(l) && l.id !== excludeId; })
+      .sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+  }
+  function balanceOf(db, familyId) {
+    var bal = 0, pending = 0;
+    db.ledger.forEach(function (e) {
+      if (e.familyId !== familyId) return;
+      if (e.kind === 'charge' && e.status !== 'void') bal += +e.amount;
+      if (e.kind === 'payment' && e.status === 'posted') bal -= +e.amount;
+      if (e.kind === 'payment' && e.status === 'pending') pending += +e.amount;
+    });
+    return { balance: Math.round(bal * 100) / 100, pending: Math.round(pending * 100) / 100 };
+  }
+  function portalUrl(ctx, fam) { return ctx.baseUrl + '?t=' + fam.token; }
+  function actionUrl(ctx, fam, action, lessonId) { return portalUrl(ctx, fam) + '&a=' + action + '&l=' + lessonId; }
+
+  // ---------- messages ----------
+  function button(href, label, color) {
+    return '<a href="' + esc(href) + '" style="display:inline-block;padding:12px 20px;margin:4px 8px 4px 0;border-radius:8px;background:' + color + ';color:#fff;text-decoration:none;font-weight:600">' + esc(label) + '</a>';
+  }
+  function wrapHtml(s, inner) {
+    return '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#161616;max-width:560px">' + inner +
+      '<p style="color:#666;font-size:13px;margin-top:24px">' + esc(s.teacherName) + (s.teacherPhone ? ' · ' + esc(s.teacherPhone) : '') + '</p></div>';
+  }
+  function confirmMessage(db, ctx, l) {
+    var s = settings(db), st = lessonStudent(db, l), f = lessonFamily(db, l);
+    var when = fmtWhen(l.start), yes = actionUrl(ctx, f, 'confirm', l.id), change = actionUrl(ctx, f, 'change', l.id);
+    return {
+      subject: 'Please confirm: ' + st.name + "'s piano lesson " + when,
+      html: wrapHtml(s, '<p>Hi ' + esc(f.guardian || 'there') + ',</p><p><b>' + esc(st.name) + '</b> has a piano lesson on <b>' + esc(when) + '</b> (' + l.minutes + ' min).</p>' +
+        '<p>Please tap one:</p><p>' + button(yes, 'Yes, we’re on', '#1f7a4d') + button(change, 'We need to change it', '#8a8a8a') + '</p>'),
+      text: st.name + "'s piano lesson is " + when + '.\nConfirm: ' + yes + '\nNeed to change: ' + change,
+      sms: s.teacherName + ': ' + st.name + "'s piano lesson is " + when + '. Tap to confirm: ' + yes
+    };
+  }
+  function pushFamilyMessage(db, ctx, f, msg, kind) {
+    var s = settings(db);
+    var wantsText = f.contactPref === 'text' || f.contactPref === 'both';
+    var wantsEmail = f.contactPref !== 'text' || !bool(s.textReminders);
+    if (wantsEmail && f.email) ctx.effects.push({ type: 'email', to: [f.email, f.email2].filter(Boolean).join(','), subject: msg.subject, html: msg.html, text: msg.text, kind: kind, familyId: f.id });
+    if (wantsText && bool(s.textReminders) && f.phone && msg.sms) ctx.effects.push({ type: 'sms', to: f.phone, body: msg.sms, kind: kind, familyId: f.id });
+  }
+  function teacherAlert(ctx, subject, text, extra) {
+    var e = { type: 'teacherAlert', subject: subject, text: text };
+    for (var k in (extra || {})) e[k] = extra[k];
+    ctx.effects.push(e);
+  }
+
+  // ---------- conflicts & travel ----------
+  function checkLesson(db, l) {
+    var s = settings(db), warnings = [], list = dayLessons(db, l.start.slice(0, 10), l.id);
+    var a = minOfDay(l.start), b = a + +l.minutes, P = lessonPoint(db, l);
+    list.forEach(function (o) {
+      var oa = minOfDay(o.start), ob = oa + +o.minutes, nm = (lessonStudent(db, o) || {}).name;
+      if (oa < b && ob > a) warnings.push('Overlaps ' + nm + ' at ' + fmtTime(o.start) + '.');
+      else if (ob <= a && ob + drive(lessonPoint(db, o), P) + +s.bufferMin > a) warnings.push('Tight: only ' + (a - ob) + ' min after ' + nm + ', drive is ~' + drive(lessonPoint(db, o), P) + ' min.');
+      else if (oa >= b && b + drive(P, lessonPoint(db, o)) + +s.bufferMin > oa) warnings.push('Tight: only ' + (oa - b) + ' min before ' + nm + ', drive is ~' + drive(P, lessonPoint(db, o)) + ' min.');
+    });
+    var wd = parseLocal(l.start).getDay();
+    var inWindow = db.availability.some(function (w) { return +w.weekday === wd && hm(w.start) <= a && hm(w.end) >= b; });
+    if (!inWindow) warnings.push('Outside your posted availability.');
+    return warnings;
+  }
+
+  function dayRoute(db, ctx, key) {
+    var s = settings(db), home = homePoint(s), list = dayLessons(db, key), prev = home, prevEnd = null, stops = [];
+    var totalDrive = 0;
+    list.forEach(function (l, i) {
+      var P = lessonPoint(db, l), d = (i === 0 && home.lat == null) ? 0 : drive(prev, P), st = lessonStudent(db, l), f = lessonFamily(db, l);
+      var gap = prevEnd == null ? null : minOfDay(l.start) - prevEnd;
+      totalDrive += d;
+      stops.push({ lessonId: l.id, start: l.start, minutes: +l.minutes, status: l.status, student: st ? st.name : '?', family: f ? f.guardian : '', familyId: f ? f.id : '',
+        address: f ? f.address : '', lat: P.lat, lng: P.lng, driveMin: d, km: km(prev, P), gapMin: gap, tight: gap != null && gap < d + +s.bufferMin, sameStop: d === 0 && i > 0 });
+      prev = P; prevEnd = minOfDay(l.start) + +l.minutes;
+    });
+    var back = list.length && home.lat != null ? drive(prev, home) : 0;
+    totalDrive += back;
+    var addrs = stops.map(function (x) { return x.address; }).filter(Boolean);
+    var url = '';
+    if (addrs.length) {
+      var origin = s.homeAddress || addrs[0];
+      var dest = s.homeAddress || addrs[addrs.length - 1];
+      var way = s.homeAddress ? addrs : addrs.slice(1, -1);
+      url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(origin) + '&destination=' + encodeURIComponent(dest) +
+        (way.length ? '&waypoints=' + encodeURIComponent(way.join('|')) : '');
+    }
+    return { date: key, stops: stops, home: home, driveHomeMin: back, totalDriveMin: totalDrive, mapsUrl: url };
+  }
+
+  // Candidate open times for a student, ranked by how much extra driving they add.
+  function openSlots(db, ctx, opts) {
+    var s = settings(db), st = byId(db.students, opts.studentId), f = st ? byId(db.families, st.familyId) : null;
+    var P = famPoint(f), home = homePoint(s), minutes = +opts.minutes || (st && +st.minutes) || +s.defaultMinutes;
+    var step = +s.slotStepMin || 15, buffer = +s.bufferMin || 0;
+    var earliest = new Date(ctx.now.getTime() + (+s.minNoticeHours || 0) * 3600000);
+    var blocked = {}; String(s.blockedDates || '').split(/[\s,]+/).forEach(function (d) { if (d) blocked[d] = 1; });
+    var days = +opts.days || +s.bookingHorizonDays || 21, out = [];
+    for (var di = 0; di <= days; di++) {
+      var date = addDays(ctx.now, di), key = dayKey(date), wd = date.getDay();
+      if (blocked[key]) continue;
+      var windows = db.availability.filter(function (w) { return +w.weekday === wd; });
+      if (!windows.length) continue;
+      var list = dayLessons(db, key, opts.excludeLessonId);
+      windows.forEach(function (w) {
+        for (var t = hm(w.start); t + minutes <= hm(w.end); t += step) {
+          var startS = key + 'T' + hmStr(t);
+          if (parseLocal(startS) < earliest) continue;
+          var end = t + minutes, prev = null, next = null, clash = false;
+          for (var i = 0; i < list.length; i++) {
+            var la = minOfDay(list[i].start), lb = la + +list[i].minutes;
+            if (la < end && lb > t) { clash = true; break; }
+            if (lb <= t) prev = list[i];
+            if (la >= end && !next) next = list[i];
+          }
+          if (clash) continue;
+          var prevPt = prev ? lessonPoint(db, prev) : home, nextPt = next ? lessonPoint(db, next) : home;
+          var dIn = drive(prevPt, P), dOut = drive(P, nextPt);
+          if (prev && minOfDay(prev.start) + +prev.minutes + dIn + buffer > t) continue;
+          if (next && end + dOut + buffer > minOfDay(next.start)) continue;
+          var detour;
+          if (!prev && !next) detour = home.lat == null ? 0 : dIn + dOut;
+          else detour = (prev || home.lat != null ? dIn : 0) + (next || home.lat != null ? dOut : 0) - ((prev || home.lat != null) && (next || home.lat != null) ? drive(prevPt, nextPt) : 0);
+          detour = Math.max(0, detour);
+          if (opts.maxDetour && detour > +opts.maxDetour) continue;
+          out.push({ start: startS, minutes: minutes, detourMin: detour, fit: detour <= 8 ? 'great' : detour <= 15 ? 'good' : 'far',
+            after: prev ? (lessonStudent(db, prev) || {}).name : null, before: next ? (lessonStudent(db, next) || {}).name : null });
+        }
+      });
+    }
+    if (opts.rank) out.sort(function (a, b) { return a.detourMin - b.detourMin || (a.start < b.start ? -1 : 1); });
+    return out.slice(0, opts.limit || 400);
+  }
+
+  // ---------- teacher actions ----------
+  function saveFamily(db, ctx, data) {
+    var f = data.id ? byId(db.families, data.id) : null;
+    if (!f) { f = { id: uid('f'), token: newToken(), created: fmtLocal(ctx.now) }; db.families.push(f); }
+    ['guardian', 'guardian2', 'email', 'email2', 'phone', 'phone2', 'address', 'contactPref', 'notes', 'lat', 'lng'].forEach(function (k) { if (k in data) f[k] = data[k] == null ? '' : data[k]; });
+    if (!f.contactPref) f.contactPref = 'email';
+    if (!f.guardian) fail('Add a parent or guardian name.');
+    (data.students || []).forEach(function (sd) {
+      if (!sd.name) return;
+      var st = sd.id ? byId(db.students, sd.id) : null;
+      if (!st) { st = { id: uid('s'), familyId: f.id }; db.students.push(st); }
+      st.name = sd.name; st.level = sd.level || ''; st.minutes = +sd.minutes || +settings(db).defaultMinutes;
+      st.rate = sd.rate === '' || sd.rate == null ? +settings(db).defaultRate : +sd.rate; st.active = sd.active === false ? false : true; st.notes = sd.notes || '';
+    });
+    return { id: f.id };
+  }
+  function deleteFamily(db, ctx, id) {
+    var sIds = db.students.filter(function (s) { return s.familyId === id; }).map(function (s) { return s.id; });
+    db.lessons = db.lessons.filter(function (l) {
+      if (sIds.indexOf(l.studentId) < 0) return true;
+      if (l.calEventId) ctx.effects.push({ type: 'calendarDelete', eventId: l.calEventId });
+      return false;
+    });
+    db.students = db.students.filter(function (s) { return s.familyId !== id; });
+    db.requests = db.requests.filter(function (r) { return r.familyId !== id; });
+    db.ledger = db.ledger.filter(function (e) { return e.familyId !== id; });
+    db.families = db.families.filter(function (f) { return f.id !== id; });
+    return { ok: true };
+  }
+  function regenerateToken(db, ctx, id) { var f = byId(db.families, id) || fail('Family not found'); f.token = newToken(); return { token: f.token }; }
+
+  function saveLesson(db, ctx, data) {
+    var st = byId(db.students, data.studentId) || fail('Pick a student.');
+    if (!parseLocal(data.start)) fail('Pick a date and time.');
+    var minutes = +data.minutes || +st.minutes || 45, ids = [], warnings = [];
+    if (data.id) {
+      var l = byId(db.lessons, data.id) || fail('Lesson not found');
+      var moved = l.start !== data.start || +l.minutes !== minutes;
+      l.studentId = st.id; l.start = data.start; l.minutes = minutes;
+      if ('notes' in data) l.notes = data.notes;
+      if (moved && ['reminded', 'confirmed', 'needs_call'].indexOf(l.status) >= 0) { l.status = 'scheduled'; l.confirmSentAt = ''; l.confirmedAt = ''; }
+      ctx.effects.push({ type: 'calendarUpsert', lessonId: l.id });
+      ids.push(l.id); warnings = checkLesson(db, l);
+    } else {
+      var weeks = Math.max(1, Math.min(52, +data.repeatWeeks || 1)), series = weeks > 1 ? uid('r') : '';
+      for (var i = 0; i < weeks; i++) {
+        var start = fmtLocal(addDays(parseLocal(data.start), i * 7)).slice(0, 10) + data.start.slice(10);
+        var nl = { id: uid('l'), studentId: st.id, start: start, minutes: minutes, status: 'scheduled', seriesId: series, notes: '', confirmSentAt: '', confirmedAt: '', confirmedVia: '', calEventId: '', charged: false };
+        db.lessons.push(nl); ids.push(nl.id);
+        ctx.effects.push({ type: 'calendarUpsert', lessonId: nl.id });
+        checkLesson(db, nl).forEach(function (w) { warnings.push(start.slice(5, 10) + ': ' + w); });
+      }
+    }
+    return { ids: ids, warnings: warnings.slice(0, 8) };
+  }
+
+  function charge(db, ctx, l, description) {
+    var st = lessonStudent(db, l), f = lessonFamily(db, l);
+    if (!st || !f || l.charged) return;
+    db.ledger.push({ id: uid('e'), familyId: f.id, date: l.start.slice(0, 10), kind: 'charge', description: description || (st.name + ' lesson ' + l.start.slice(5, 10).replace('-', '/') + ' (' + l.minutes + ' min)'), amount: +st.rate, method: '', status: 'posted', lessonId: l.id });
+    l.charged = true;
+  }
+
+  function setLessonStatus(db, ctx, id, status, opts) {
+    opts = opts || {};
+    var l = byId(db.lessons, id) || fail('Lesson not found');
+    var targets = [l];
+    if (status === 'cancelled' && opts.scope === 'future' && l.seriesId) {
+      targets = db.lessons.filter(function (x) { return x.seriesId === l.seriesId && x.start >= l.start && isLive(x); });
+    }
+    targets.forEach(function (t) {
+      t.status = status;
+      if (status === 'confirmed') { t.confirmedAt = fmtLocal(ctx.now); t.confirmedVia = opts.via || 'teacher'; }
+      if (status === 'completed' && bool(settings(db).chargeOnComplete)) charge(db, ctx, t);
+      if ((status === 'no_show' || status === 'cancelled') && opts.charge && t === l) charge(db, ctx, t, ((lessonStudent(db, t) || {}).name || '') + (status === 'no_show' ? ' no-show ' : ' late cancel ') + t.start.slice(5, 10).replace('-', '/'));
+      if (status === 'cancelled') {
+        if (t.calEventId) { ctx.effects.push({ type: 'calendarDelete', eventId: t.calEventId }); t.calEventId = ''; }
+      } else ctx.effects.push({ type: 'calendarUpsert', lessonId: t.id });
+    });
+    if (status === 'cancelled' && opts.notify) {
+      var f = lessonFamily(db, l), st = lessonStudent(db, l), s = settings(db);
+      if (f) pushFamilyMessage(db, ctx, f, {
+        subject: 'Cancelled: ' + st.name + "'s lesson " + fmtWhen(l.start),
+        html: wrapHtml(s, '<p>Hi ' + esc(f.guardian) + ',</p><p>' + esc(st.name) + "'s lesson on <b>" + esc(fmtWhen(l.start)) + '</b>' + (targets.length > 1 ? ' and the ' + (targets.length - 1) + ' after it are' : ' is') + ' cancelled.' + (opts.note ? ' ' + esc(opts.note) : '') + '</p><p>' + button(portalUrl(ctx, f), 'Pick a new time', '#1f7a4d') + '</p>'),
+        text: st.name + "'s lesson on " + fmtWhen(l.start) + ' is cancelled. Pick a new time: ' + portalUrl(ctx, f),
+        sms: s.teacherName + ': ' + st.name + "'s lesson " + fmtWhen(l.start) + ' is cancelled. New time: ' + portalUrl(ctx, f)
+      }, 'cancel');
+    }
+    return { count: targets.length };
+  }
+  function saveLessonNotes(db, ctx, id, notes) { var l = byId(db.lessons, id) || fail('Lesson not found'); l.notes = notes || ''; return { ok: true }; }
+  function deleteLesson(db, ctx, id) {
+    var l = byId(db.lessons, id) || fail('Lesson not found');
+    if (l.calEventId) ctx.effects.push({ type: 'calendarDelete', eventId: l.calEventId });
+    db.lessons = db.lessons.filter(function (x) { return x.id !== id; });
+    return { ok: true };
+  }
+
+  function sendConfirmNow(db, ctx, id) {
+    var l = byId(db.lessons, id) || fail('Lesson not found'), f = lessonFamily(db, l);
+    if (!f) fail('No family on file.');
+    pushFamilyMessage(db, ctx, f, confirmMessage(db, ctx, l), 'confirm');
+    if (l.status === 'scheduled' || l.status === 'needs_call') l.status = 'reminded';
+    l.confirmSentAt = fmtLocal(ctx.now);
+    return { ok: true };
+  }
+
+  // The hourly automation: send confirmation requests, escalate silence, close out finished lessons.
+  function runAutomation(db, ctx) {
+    var s = settings(db), now = ctx.now.getTime(), res = { sent: 0, escalated: 0, completed: 0 };
+    db.lessons.forEach(function (l) {
+      var start = parseLocal(l.start).getTime(), hrs = (start - now) / 3600000, end = start + l.minutes * 60000;
+      if (hrs > 0 && l.status === 'scheduled' && hrs <= +s.reminderHours) {
+        var f = lessonFamily(db, l);
+        if (f) { pushFamilyMessage(db, ctx, f, confirmMessage(db, ctx, l), 'confirm'); l.status = 'reminded'; l.confirmSentAt = fmtLocal(ctx.now); res.sent++; }
+      } else if (hrs > 0 && l.status === 'reminded' && hrs <= +s.escalateHours) {
+        var waited = l.confirmSentAt ? (now - parseLocal(l.confirmSentAt).getTime()) / 3600000 : 99;
+        if (waited >= +s.minWaitHours) {
+          var st = lessonStudent(db, l), fam = lessonFamily(db, l);
+          l.status = 'needs_call'; res.escalated++;
+          teacherAlert(ctx, 'Call needed: ' + st.name + ' · ' + fmtWhen(l.start),
+            'No reply yet from ' + (fam ? fam.guardian : 'the family') + ' about ' + st.name + "'s lesson " + fmtWhen(l.start) + '.\nCall: ' + (fam ? fam.phone : '') + '\nOpen Downbeat to mark it confirmed after you talk.', { lessonId: l.id, phone: fam ? fam.phone : '' });
+        }
+      } else if (end < now && l.status === 'confirmed' && bool(s.autoComplete)) {
+        l.status = 'completed'; if (bool(s.chargeOnComplete)) charge(db, ctx, l); res.completed++;
+      }
+    });
+    return res;
+  }
+
+  function dailyDigest(db, ctx) {
+    var s = settings(db), key = dayKey(ctx.now), r = dayRoute(db, ctx, key), calls = db.lessons.filter(function (l) { return l.status === 'needs_call'; });
+    var reqs = db.requests.filter(function (q) { return q.status === 'open'; });
+    if (!r.stops.length && !calls.length && !reqs.length) return { skipped: true };
+    var lines = r.stops.map(function (x) { return fmtTime(x.start) + '  ' + x.student + ' (' + x.status + ')' + (x.address ? ' — ' + x.address : ''); });
+    teacherAlert(ctx, 'Today: ' + r.stops.length + ' lesson' + (r.stops.length === 1 ? '' : 's') + (calls.length ? ' · ' + calls.length + ' call needed' : ''),
+      (lines.length ? lines.join('\n') + '\n\nRoute: ' + r.mapsUrl + '\n' : 'No lessons today.\n') +
+      (calls.length ? '\nCalls needed: ' + calls.map(function (l) { return (lessonStudent(db, l) || {}).name; }).join(', ') : '') +
+      (reqs.length ? '\nRequests waiting: ' + reqs.length : ''), { digest: true });
+    return { ok: true };
+  }
+
+  function findSlots(db, ctx, studentId, opts) {
+    opts = opts || {};
+    return openSlots(db, ctx, { studentId: studentId, minutes: opts.minutes, rank: true, limit: opts.limit || 12, excludeLessonId: opts.excludeLessonId, days: opts.days });
+  }
+
+  function approveRequest(db, ctx, id) {
+    var r = byId(db.requests, id) || fail('Request not found');
+    if (r.status !== 'open') fail('Already handled.');
+    applyRequest(db, ctx, r, 'teacher');
+    return { ok: true };
+  }
+  function applyRequest(db, ctx, r, by) {
+    var st = byId(db.students, r.studentId), f = byId(db.families, r.familyId), s = settings(db), l;
+    if (r.type === 'reschedule') {
+      l = byId(db.lessons, r.lessonId) || fail('Original lesson is gone.');
+      l.start = r.start; l.status = 'confirmed'; l.confirmedAt = fmtLocal(ctx.now); l.confirmedVia = 'booking'; l.confirmSentAt = '';
+      ctx.effects.push({ type: 'calendarUpsert', lessonId: l.id });
+    } else {
+      l = { id: uid('l'), studentId: st.id, start: r.start, minutes: +r.minutes || +st.minutes, status: 'confirmed', seriesId: '', notes: '', confirmSentAt: '', confirmedAt: fmtLocal(ctx.now), confirmedVia: 'booking', calEventId: '', charged: false };
+      db.lessons.push(l); ctx.effects.push({ type: 'calendarUpsert', lessonId: l.id });
+    }
+    r.status = 'approved'; r.resolvedAt = fmtLocal(ctx.now); r.resolvedBy = by;
+    pushFamilyMessage(db, ctx, f, {
+      subject: 'Booked: ' + st.name + "'s lesson " + fmtWhen(r.start),
+      html: wrapHtml(s, '<p>Hi ' + esc(f.guardian) + ',</p><p>You’re all set. ' + esc(st.name) + "'s lesson is <b>" + esc(fmtWhen(r.start)) + '</b>.</p><p>' + button(portalUrl(ctx, f), 'View your lessons', '#1f7a4d') + '</p>'),
+      text: st.name + "'s lesson is booked for " + fmtWhen(r.start) + '. ' + portalUrl(ctx, f),
+      sms: s.teacherName + ': booked ' + st.name + ' for ' + fmtWhen(r.start) + '.'
+    }, 'booked');
+  }
+  function declineRequest(db, ctx, id, note) {
+    var r = byId(db.requests, id) || fail('Request not found'), f = byId(db.families, r.familyId), st = byId(db.students, r.studentId), s = settings(db);
+    r.status = 'declined'; r.resolvedAt = fmtLocal(ctx.now); r.teacherNote = note || '';
+    if (f && st) pushFamilyMessage(db, ctx, f, {
+      subject: 'About your request for ' + fmtWhen(r.start),
+      html: wrapHtml(s, '<p>Hi ' + esc(f.guardian) + ',</p><p>Sorry, ' + esc(fmtWhen(r.start)) + ' doesn’t work for ' + esc(st.name) + "'s lesson." + (note ? ' ' + esc(note) : '') + '</p><p>' + button(portalUrl(ctx, f), 'Pick another time', '#1f7a4d') + '</p>'),
+      text: fmtWhen(r.start) + " doesn't work. " + (note || '') + ' Pick another time: ' + portalUrl(ctx, f), sms: ''
+    }, 'declined');
+    return { ok: true };
+  }
+  function resolveLateCancel(db, ctx, id, doCharge) {
+    var r = byId(db.requests, id) || fail('Request not found'), l = byId(db.lessons, r.lessonId);
+    if (doCharge && l) { l.charged = false; charge(db, ctx, l, ((lessonStudent(db, l) || {}).name || '') + ' late cancel ' + l.start.slice(5, 10).replace('-', '/')); }
+    r.status = doCharge ? 'charged' : 'waived'; r.resolvedAt = fmtLocal(ctx.now);
+    return { ok: true };
+  }
+
+  function recordPayment(db, ctx, data) {
+    if (!byId(db.families, data.familyId)) fail('Pick a family.');
+    if (!(+data.amount > 0)) fail('Enter an amount.');
+    db.ledger.push({ id: uid('e'), familyId: data.familyId, date: data.date || dayKey(ctx.now), kind: 'payment', description: data.description || 'Payment', amount: +data.amount, method: data.method || '', status: 'posted', lessonId: '' });
+    return { ok: true };
+  }
+  function addCharge(db, ctx, data) {
+    if (!byId(db.families, data.familyId)) fail('Pick a family.');
+    if (!(+data.amount > 0)) fail('Enter an amount.');
+    db.ledger.push({ id: uid('e'), familyId: data.familyId, date: data.date || dayKey(ctx.now), kind: 'charge', description: data.description || 'Charge', amount: +data.amount, method: '', status: 'posted', lessonId: '' });
+    return { ok: true };
+  }
+  function confirmPayment(db, ctx, id) { var e = byId(db.ledger, id) || fail('Entry not found'); e.status = 'posted'; return { ok: true }; }
+  function voidEntry(db, ctx, id) {
+    var e = byId(db.ledger, id) || fail('Entry not found');
+    if (e.lessonId) { var l = byId(db.lessons, e.lessonId); if (l) l.charged = false; }
+    db.ledger = db.ledger.filter(function (x) { return x.id !== id; });
+    return { ok: true };
+  }
+  function emailStatement(db, ctx, familyId) {
+    var f = byId(db.families, familyId) || fail('Family not found'), s = settings(db), b = balanceOf(db, familyId);
+    if (!f.email) fail('No email on file for this family.');
+    var rows = db.ledger.filter(function (e) { return e.familyId === familyId && e.status !== 'void'; }).sort(function (a, b2) { return a.date < b2.date ? 1 : -1; }).slice(0, 15);
+    var table = '<table style="border-collapse:collapse;width:100%">' + rows.map(function (e) {
+      return '<tr><td style="padding:6px 0;border-bottom:1px solid #eee">' + esc(e.date) + '</td><td style="padding:6px;border-bottom:1px solid #eee">' + esc(e.description) + (e.status === 'pending' ? ' (pending)' : '') + '</td><td style="padding:6px 0;border-bottom:1px solid #eee;text-align:right">' + (e.kind === 'payment' ? '−' : '') + money(e.amount) + '</td></tr>';
+    }).join('') + '</table>';
+    ctx.effects.push({ type: 'email', to: f.email, subject: s.studioName + ' statement · balance ' + money(b.balance), kind: 'statement', familyId: f.id,
+      html: wrapHtml(s, '<p>Hi ' + esc(f.guardian) + ',</p><p>Your current balance is <b>' + money(b.balance) + '</b>.</p>' + table + '<p>' + button(portalUrl(ctx, f) + '#pay', 'Pay now', '#1f7a4d') + '</p>'),
+      text: 'Balance ' + money(b.balance) + '. Pay: ' + portalUrl(ctx, f) });
+    return { ok: true };
+  }
+
+  function saveSettings(db, ctx, data) {
+    db.settings = db.settings || {};
+    for (var k in data) if (k in DEFAULT_SETTINGS) db.settings[k] = data[k];
+    return { settings: settings(db) };
+  }
+  function saveAvailability(db, ctx, list) {
+    db.availability = (list || []).filter(function (w) { return w.start && w.end && hm(w.end) > hm(w.start); })
+      .map(function (w) { return { id: w.id || uid('a'), weekday: +w.weekday, start: w.start, end: w.end, note: w.note || '' }; });
+    return { ok: true };
+  }
+
+  function getTeacherState(db, ctx) {
+    var s = settings(db), from = dayKey(addDays(ctx.now, -70)), to = dayKey(addDays(ctx.now, 150)), nowS = fmtLocal(ctx.now);
+    var lessons = db.lessons.filter(function (l) { return l.start.slice(0, 10) >= from && l.start.slice(0, 10) <= to; });
+    var families = db.families.map(function (f) {
+      var b = balanceOf(db, f.id), c = {}; for (var k in f) c[k] = f[k];
+      c.balance = b.balance; c.pending = b.pending; c.portalUrl = portalUrl(ctx, f); return c;
+    });
+    var alerts = {
+      needsCall: lessons.filter(function (l) { return l.status === 'needs_call' && lessonEnd(l) > nowS; }).map(function (l) { return l.id; }),
+      review: lessons.filter(function (l) { return lessonEnd(l) < nowS && ['scheduled', 'reminded', 'needs_call'].indexOf(l.status) >= 0; }).map(function (l) { return l.id; }),
+      requests: db.requests.filter(function (r) { return r.status === 'open'; }).map(function (r) { return r.id; }),
+      payments: db.ledger.filter(function (e) { return e.status === 'pending'; }).map(function (e) { return e.id; })
+    };
+    return { settings: s, families: families, students: db.students, lessons: lessons, availability: db.availability,
+      requests: db.requests.slice(-80), ledger: db.ledger.slice(-400), alerts: alerts, now: nowS };
+  }
+
+  // ---------- parent actions (scoped to one family by token) ----------
+  function familyByToken(db, t) {
+    if (!t) fail('Missing link code.');
+    for (var i = 0; i < db.families.length; i++) if (db.families[i].token === t) return db.families[i];
+    fail('This link is not valid anymore. Ask your teacher for a new one.');
+  }
+  function ownLesson(db, f, id) {
+    var l = byId(db.lessons, id), st = l && byId(db.students, l.studentId);
+    if (!l || !st || st.familyId !== f.id) fail('Lesson not found.');
+    return l;
+  }
+  function getParentState(db, ctx, f) {
+    var s = settings(db), nowS = fmtLocal(ctx.now);
+    var students = db.students.filter(function (x) { return x.familyId === f.id && x.active !== false; });
+    var sIds = students.map(function (x) { return x.id; });
+    var mine = db.lessons.filter(function (l) { return sIds.indexOf(l.studentId) >= 0; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    var upcoming = mine.filter(function (l) { return lessonEnd(l) >= nowS && isLive(l); }).slice(0, 12);
+    var past = mine.filter(function (l) { return lessonEnd(l) < nowS && l.status !== 'cancelled'; }).slice(-10).reverse();
+    var maxDetour = +s.maxDetourMin || 0;
+    var slots = {};
+    students.forEach(function (st) {
+      slots[st.id] = openSlots(db, ctx, { studentId: st.id, maxDetour: maxDetour }).map(function (x) { return { start: x.start, minutes: x.minutes, fit: x.fit }; });
+    });
+    var strip = function (l) { return { id: l.id, studentId: l.studentId, start: l.start, minutes: l.minutes, status: l.status, notes: l.notes || '' }; };
+    var b = balanceOf(db, f.id);
+    return {
+      family: { id: f.id, guardian: f.guardian, email: f.email, phone: f.phone, contactPref: f.contactPref },
+      students: students.map(function (x) { return { id: x.id, name: x.name, minutes: x.minutes, rate: x.rate }; }),
+      upcoming: upcoming.map(strip), past: past.map(strip), slots: slots,
+      balance: b.balance, pending: b.pending,
+      ledger: db.ledger.filter(function (e) { return e.familyId === f.id; }).slice(-20).reverse().map(function (e) { return { date: e.date, description: e.description, amount: e.amount, kind: e.kind, status: e.status }; }),
+      requests: db.requests.filter(function (r) { return r.familyId === f.id && r.status === 'open'; }),
+      teacher: { name: s.teacherName, studio: s.studioName, phone: s.teacherPhone, email: s.teacherEmail, venmo: s.venmo, paypal: s.paypal, zelle: s.zelle, cardLink: s.cardLink, policy: s.policy, bookingMode: s.bookingMode, cancelNoticeHours: s.cancelNoticeHours },
+      now: nowS
+    };
+  }
+  function parentConfirm(db, ctx, f, lessonId) {
+    var l = ownLesson(db, f, lessonId);
+    if (['scheduled', 'reminded', 'needs_call'].indexOf(l.status) >= 0) { l.status = 'confirmed'; l.confirmedAt = fmtLocal(ctx.now); l.confirmedVia = 'family'; ctx.effects.push({ type: 'calendarUpsert', lessonId: l.id }); }
+    return { status: l.status, when: fmtWhen(l.start), student: (lessonStudent(db, l) || {}).name };
+  }
+  function parentCancel(db, ctx, f, lessonId, note) {
+    var l = ownLesson(db, f, lessonId), s = settings(db), st = lessonStudent(db, l);
+    if (!isLive(l)) return { ok: true };
+    var hrs = (parseLocal(l.start).getTime() - ctx.now.getTime()) / 3600000, late = hrs < +s.cancelNoticeHours;
+    l.status = 'cancelled';
+    if (l.calEventId) { ctx.effects.push({ type: 'calendarDelete', eventId: l.calEventId }); l.calEventId = ''; }
+    db.requests.push({ id: uid('q'), familyId: f.id, studentId: st.id, type: 'cancel', lessonId: l.id, start: l.start, minutes: l.minutes, note: note || '', late: late, status: late ? 'open' : 'done', created: fmtLocal(ctx.now) });
+    teacherAlert(ctx, (late ? 'Late cancel: ' : 'Cancelled: ') + st.name + ' · ' + fmtWhen(l.start), f.guardian + ' cancelled ' + st.name + "'s lesson " + fmtWhen(l.start) + '.' + (note ? '\nNote: ' + note : '') + (late ? '\nThis is inside your ' + s.cancelNoticeHours + '-hour window. Decide in Downbeat whether to charge.' : ''), {});
+    return { late: late };
+  }
+  function parentRequest(db, ctx, f, data) {
+    var s = settings(db), st = byId(db.students, data.studentId);
+    if (!st || st.familyId !== f.id) fail('Student not found.');
+    var lesson = data.lessonId ? ownLesson(db, f, data.lessonId) : null;
+    var valid = openSlots(db, ctx, { studentId: st.id, maxDetour: +s.maxDetourMin || 0, excludeLessonId: lesson ? lesson.id : null }).some(function (x) { return x.start === data.start; });
+    if (!valid) fail('That time was just taken. Please pick another.');
+    var r = { id: uid('q'), familyId: f.id, studentId: st.id, type: lesson ? 'reschedule' : 'new', lessonId: lesson ? lesson.id : '', start: data.start, minutes: lesson ? lesson.minutes : st.minutes, note: data.note || '', late: false, status: 'open', created: fmtLocal(ctx.now) };
+    db.requests.push(r);
+    if (s.bookingMode === 'instant') { applyRequest(db, ctx, r, 'auto'); return { booked: true }; }
+    teacherAlert(ctx, 'Lesson request: ' + st.name + ' · ' + fmtWhen(data.start), f.guardian + ' asked to ' + (lesson ? 'move ' + st.name + "'s lesson from " + fmtWhen(lesson.start) + ' to ' : 'book ' + st.name + ' on ') + fmtWhen(data.start) + '.' + (data.note ? '\nNote: ' + data.note : '') + '\nApprove it in Downbeat.', {});
+    return { booked: false };
+  }
+  function parentReportPayment(db, ctx, f, data) {
+    if (!(+data.amount > 0)) fail('Enter the amount you paid.');
+    db.ledger.push({ id: uid('e'), familyId: f.id, date: dayKey(ctx.now), kind: 'payment', description: 'Paid via ' + (data.method || 'other') + (data.note ? ' — ' + data.note : ''), amount: +data.amount, method: data.method || '', status: 'pending', lessonId: '' });
+    teacherAlert(ctx, 'Payment reported: ' + money(data.amount) + ' from ' + f.guardian, f.guardian + ' says they paid ' + money(data.amount) + ' via ' + (data.method || 'other') + '. Mark it received in Downbeat once you see it.', {});
+    return { ok: true };
+  }
+
+  // ---------- dispatch ----------
+  var TEACHER = { getTeacherState: getTeacherState, saveFamily: saveFamily, deleteFamily: deleteFamily, regenerateToken: regenerateToken, saveLesson: saveLesson,
+    setLessonStatus: setLessonStatus, saveLessonNotes: saveLessonNotes, deleteLesson: deleteLesson, sendConfirmNow: sendConfirmNow, runAutomation: runAutomation,
+    dailyDigest: dailyDigest, findSlots: findSlots, dayRoute: dayRoute, approveRequest: approveRequest, declineRequest: declineRequest, resolveLateCancel: resolveLateCancel,
+    recordPayment: recordPayment, addCharge: addCharge, confirmPayment: confirmPayment, voidEntry: voidEntry, emailStatement: emailStatement,
+    saveSettings: saveSettings, saveAvailability: saveAvailability };
+  var PARENT = { getParentState: getParentState, parentConfirm: parentConfirm, parentCancel: parentCancel, parentRequest: parentRequest, parentReportPayment: parentReportPayment };
+  var READ_ONLY = { getTeacherState: 1, findSlots: 1, dayRoute: 1, getParentState: 1 };
+
+  function handle(db, ctx, role, name, args, token) {
+    ctx.effects = ctx.effects || [];
+    if (role === 'teacher' && TEACHER[name]) return TEACHER[name].apply(null, [db, ctx].concat(args || []));
+    if (role === 'parent' && PARENT[name]) return PARENT[name].apply(null, [db, ctx, familyByToken(db, token)].concat(args || []));
+    fail('Not allowed: ' + name);
+  }
+
+  return {
+    handle: handle, READ_ONLY: READ_ONLY, DEFAULT_SETTINGS: DEFAULT_SETTINGS, STATUS_LABEL: STATUS_LABEL,
+    settings: settings, familyByToken: familyByToken, byId: byId, parseLocal: parseLocal, fmtLocal: fmtLocal, fmtWhen: fmtWhen, fmtTime: fmtTime,
+    addMin: addMin, addDays: addDays, dayKey: dayKey, money: money, esc: esc, km: km, drive: drive, uid: uid, newToken: newToken,
+    lessonStudent: lessonStudent, lessonFamily: lessonFamily, balanceOf: balanceOf, runAutomation: runAutomation, dailyDigest: dailyDigest, parentConfirm: parentConfirm
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Logic;
+
+/* Downbeat demo backend: runs the same Logic in the browser with sample data, so the app can be tried without Google. */
+var Demo = (function () {
+  'use strict';
+  var KEY = 'downbeat-demo-brookline-v1', state = null;
+  var BASE = 'https://script.google.com/macros/s/YOUR-DEPLOYMENT-ID/exec';
+
+  function seed() {
+    var L = Logic, now = new Date();
+    var db = { settings: {}, families: [], students: [], lessons: [], availability: [], requests: [], ledger: [] };
+    db.settings = { teacherName: 'Ms. Rivera', studioName: 'Rivera Piano Studio', teacherEmail: 'teacher@example.com', teacherPhone: '(617) 555-0142',
+      homeAddress: 'Druce St, Brookline, MA', homeLat: 42.3337, homeLng: -71.1393, venmo: 'rivera-piano', paypal: 'riverapiano', zelle: 'teacher@example.com' };
+    var fams = [
+      ['Laura Bennett', 'Aspinwall Hill, Brookline, MA', 42.3366, -71.1300, 'email', [['Maya', 'Intermediate', 45, 60]]],
+      ['David Reyes', 'Coolidge Corner, Brookline, MA', 42.3424, -71.1216, 'text', [['Jacob', 'Beginner', 30, 45]]],
+      ['Nina Park', 'Fisher Hill, Brookline, MA', 42.3348, -71.1365, 'both', [['Atlas', 'Beginner', 30, 45]]],
+      ['Sam Whitfield', 'Brookline Reservoir, Brookline, MA', 42.3290, -71.1440, 'email', [['JackJack', 'New student', 30, 45]]]
+    ];
+    var sid = {};
+    fams.forEach(function (x, i) {
+      var f = { id: 'f' + i, token: 'demo' + i + 'tok', guardian: x[0], guardian2: '', email: x[0].split(' ')[0].toLowerCase() + '@example.com', email2: '',
+        phone: '(617) 555-01' + (10 + i), phone2: '', address: x[1], lat: x[2], lng: x[3], contactPref: x[4], notes: '' };
+      db.families.push(f);
+      x[5].forEach(function (s, j) { var st = { id: 's' + i + j, familyId: f.id, name: s[0], level: s[1], minutes: s[2], rate: s[3], active: true, notes: '' }; db.students.push(st); sid[s[0].split(' ')[0]] = st.id; });
+    });
+    [1, 2, 3, 4, 5].forEach(function (d) { db.availability.push({ id: 'a' + d, weekday: d, start: '15:00', end: '19:30', note: '' }); });
+    db.availability.push({ id: 'a6', weekday: 6, start: '09:00', end: '13:00', note: '' });
+    var weekly = [[1, '15:30', 'Maya'], [1, '16:30', 'Jacob'], [2, '15:45', 'Atlas'], [2, '16:45', 'JackJack'],
+      [3, '15:30', 'Maya'], [4, '15:30', 'Jacob'], [4, '16:30', 'Atlas'], [5, '15:45', 'JackJack'], [6, '10:00', 'Maya']];
+    var monday = L.addDays(now, -((now.getDay() + 6) % 7));
+    var nowS = L.fmtLocal(now);
+    weekly.forEach(function (w, wi) {
+      var series = 'r' + wi;
+      for (var k = -3; k <= 5; k++) {
+        var day = L.addDays(monday, k * 7 + (w[0] - 1)), start = L.dayKey(day) + 'T' + w[1];
+        var st = L.byId(db.students, sid[w[2]]);
+        var l = { id: 'l' + wi + '_' + (k + 3), studentId: st.id, start: start, minutes: st.minutes, status: 'scheduled', seriesId: series, notes: '', confirmSentAt: '', confirmedAt: '', confirmedVia: '', calEventId: 'demo', charged: false };
+        if (L.addMin(start, st.minutes) < nowS) {
+          l.status = 'completed'; l.charged = true;
+          db.ledger.push({ id: 'e' + l.id, familyId: st.familyId, date: start.slice(0, 10), kind: 'charge', description: st.name.split(' ')[0] + ' lesson ' + start.slice(5, 10).replace('-', '/') + ' (' + st.minutes + ' min)', amount: st.rate, method: '', status: 'posted', lessonId: l.id });
+        }
+        db.lessons.push(l);
+      }
+    });
+    // Notes on the most recent past lessons, shown to families.
+    var notes = { Maya: 'Clementi Sonatina, first movement: hands separate at 72 bpm, then together.', Jacob: 'C major scale hands together, slow. Keep the wrist loose on the left hand.', Atlas: 'Middle C position songs. Count out loud on the half notes.' };
+    Object.keys(notes).forEach(function (n) {
+      var past = db.lessons.filter(function (l) { return l.studentId === sid[n] && l.status === 'completed'; }).pop();
+      if (past) past.notes = notes[n];
+    });
+    // Payments: most families paid everything older than ~9 days.
+    var methods = ['Venmo', 'Zelle', 'Check', 'Venmo', 'PayPal', 'Zelle', 'Venmo', 'Cash'];
+    db.families.forEach(function (f, i) {
+      if (f.id === 'f1') return; // Reyes family has an open balance
+      var cutoff = L.dayKey(L.addDays(now, -9)), owed = 0;
+      db.ledger.forEach(function (e) { if (e.familyId === f.id && e.kind === 'charge' && e.date < cutoff) owed += +e.amount; });
+      if (owed) db.ledger.push({ id: 'p' + i, familyId: f.id, date: cutoff, kind: 'payment', description: 'Payment', amount: owed, method: methods[i], status: 'posted', lessonId: '' });
+    });
+    var bal = L.balanceOf(db, 'f3').balance;
+    if (bal > 0) db.ledger.push({ id: 'pp3', familyId: 'f3', date: L.dayKey(now), kind: 'payment', description: 'Paid via Venmo', amount: bal, method: 'Venmo', status: 'pending', lessonId: '' });
+
+    var s = { db: db, offsetMs: 0, outbox: [] };
+    // Let the real automation send the first wave of confirmation requests.
+    var c = ctxFor(s); L.runAutomation(db, c); applyEffects(s, c, 'Automation');
+    var upcoming = db.lessons.filter(function (l) { return l.start > nowS && l.status !== 'cancelled'; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    // One family already tapped Confirm; one went quiet and needs a call.
+    var conf = upcoming.filter(function (l) { return l.status === 'reminded'; });
+    if (conf[1]) { conf[1].status = 'confirmed'; conf[1].confirmedVia = 'family'; conf[1].confirmedAt = nowS; }
+    var quiet = conf[0] || upcoming[0];
+    if (quiet) { quiet.status = 'needs_call'; quiet.confirmSentAt = L.fmtLocal(L.addDays(now, -1)); }
+    // An open reschedule request from the Parks.
+    var arjun = upcoming.filter(function (l) { return l.studentId === sid.Atlas && l.status !== 'needs_call'; })[0];
+    if (arjun) {
+      var opts = L.handle(db, ctxFor(s), 'teacher', 'findSlots', [arjun.studentId, { excludeLessonId: arjun.id, limit: 30 }]);
+      var pick = opts.filter(function (o) { return o.start.slice(0, 10) !== arjun.start.slice(0, 10); })[0];
+      if (pick) db.requests.push({ id: 'q1', familyId: 'f2', studentId: arjun.studentId, type: 'reschedule', lessonId: arjun.id, start: pick.start, minutes: arjun.minutes, note: 'Soccer practice moved this week. Sorry!', late: false, status: 'open', created: nowS });
+    }
+    return s;
+  }
+
+  function ctxFor(s) { return { now: new Date(Date.now() + (s.offsetMs || 0)), baseUrl: BASE, effects: [] }; }
+  function applyEffects(s, c, source) {
+    c.effects.forEach(function (e) {
+      if (e.type === 'calendarUpsert') { var l = Logic.byId(s.db.lessons, e.lessonId); if (l && !l.calEventId) l.calEventId = 'demo'; return; }
+      if (e.type === 'calendarDelete') return;
+      var f = e.familyId ? Logic.byId(s.db.families, e.familyId) : null;
+      if (e.type === 'email' && f && f.contactPref === 'text') e.note = 'Text would be used if text reminders are turned on (Twilio).';
+      s.outbox.unshift({ at: Logic.fmtLocal(c.now), type: e.type, to: e.type === 'teacherAlert' ? 'You (teacher)' : e.to, subject: e.subject || '', body: e.text || e.body || '', kind: e.kind || '', source: source || '', note: e.note || '' });
+    });
+    s.outbox = s.outbox.slice(0, 80);
+  }
+  function load() {
+    if (state) return;
+    try { var raw = localStorage.getItem(KEY); if (raw) state = JSON.parse(raw); } catch (e) { state = null; }
+    if (!state || !state.db) { state = seed(); save(); }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable: demo stays in memory */ } }
+
+  function call(name, args, role, token) {
+    load();
+    var c = ctxFor(state);
+    try {
+      if (name === 'saveFamily' && args[0] && args[0].address && (args[0].lat === '' || args[0].lat == null)) {
+        var h = state.db.settings; args[0].lat = +h.homeLat + (Math.random() - 0.5) * 0.08; args[0].lng = +h.homeLng + (Math.random() - 0.5) * 0.1;
+      }
+      var res = Logic.handle(state.db, c, role || 'teacher', name, args || [], token);
+      applyEffects(state, c, role === 'parent' ? 'Family action' : name === 'runAutomation' ? 'Automation' : 'You');
+      save();
+      return Promise.resolve(JSON.parse(JSON.stringify(res == null ? null : res)));
+    } catch (err) { return Promise.reject(err); }
+  }
+  return {
+    call: call,
+    outbox: function () { load(); return state.outbox; },
+    clearOutbox: function () { load(); state.outbox = []; save(); },
+    advance: function (hours) { load(); state.offsetMs += hours * 3600000; save(); },
+    offsetHours: function () { load(); return Math.round(state.offsetMs / 3600000); },
+    families: function () { load(); return state.db.families.map(function (f) { return { id: f.id, guardian: f.guardian, token: f.token }; }); },
+    reset: function () { state = seed(); save(); },
+    BASE: BASE
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Demo;
+</script>
+<script>
+{
+const BOOT = /*BOOT*/{"mode":"demo"}/*END*/;
+const LIVE = BOOT.mode !== 'demo';
+let role = BOOT.mode === 'parent' ? 'parent' : 'teacher';
+let token = BOOT.auth && BOOT.auth.t;
+let S = null, P = null, view = 'today', weekOff = 0, mapDay = null, flash = BOOT.flash || '';
+
+// ---------- api ----------
+function api(name, ...args) {
+  if (LIVE) return new Promise((res, rej) => google.script.run.withSuccessHandler(t => res(JSON.parse(t))).withFailureHandler(rej).rpc(name, JSON.stringify(args), JSON.stringify(BOOT.auth)));
+  return Demo.call(name, args, role, token);
+}
+async function act(name, args, okMsg) {
+  try { const r = await api(name, ...args); if (okMsg) toast(okMsg); await refresh(); return r; }
+  catch (e) { toast(e.message || String(e)); throw e; }
+}
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const parse = s => { const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : null; };
+const fmtL = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const dkey = d => fmtL(d).slice(0, 10);
+const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const addM = (s, m) => fmtL(new Date(parse(s).getTime() + m * 60000));
+const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], DAYL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const tm = s => { const h = +s.slice(11, 13); return ((h + 11) % 12 + 1) + ':' + s.slice(14, 16) + ' ' + (h < 12 ? 'am' : 'pm'); };
+const tmShort = s => { const h = +s.slice(11, 13), m = s.slice(14, 16); return ((h + 11) % 12 + 1) + (m === '00' ? '' : ':' + m) + (h < 12 ? 'a' : 'p'); };
+const dayLabel = s => { const d = parse(s); return `${DAY[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`; };
+const when = s => dayLabel(s) + ' · ' + tm(s);
+const money = n => { n = Math.round((+n || 0) * 100) / 100; return (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+const LABEL = { scheduled: 'Scheduled', reminded: 'Awaiting reply', confirmed: 'Confirmed', needs_call: 'Call needed', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show' };
+const chip = st => `<span class="chip st-${esc(st)}">${esc(LABEL[st] || st)}</span>`;
+const digits = p => String(p || '').replace(/[^\d+]/g, '');
+const nowD = () => parse((S || P).now);
+const byId = (list, id) => list.find(x => x.id === id);
+const stu = id => byId(S.students, id) || {};
+const famOf = l => byId(S.families, stu(l.studentId).familyId) || {};
+const town = f => (f.address || '').split(',').slice(-2, -1)[0]?.trim() || (f.address || '');
+const ext = (href, label, cls = 'btn small') => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener">${label}</a>`;
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3600); }
+function modal(html, onMount) {
+  $('#layer').innerHTML = `<div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true"><button class="btn small x" data-close>Close</button>${html}</div></div>`;
+  const ov = $('#ov');
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-close]')) closeModal(); });
+  if (onMount) onMount(ov);
+  const f = ov.querySelector('input,select,textarea'); if (f && window.innerWidth > 700) f.focus();
+}
+function closeModal() { $('#layer').innerHTML = ''; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+function form(el) { const o = {}; el.querySelectorAll('[name]').forEach(i => { o[i.name] = i.type === 'checkbox' ? i.checked : i.value; }); return o; }
+function copy(text) { try { navigator.clipboard.writeText(text).then(() => toast('Copied.'), () => modal(`<h3>Copy this</h3><input value="${esc(text)}" readonly onfocus="this.select()">`)); } catch (e) { modal(`<h3>Copy this</h3><input value="${esc(text)}" readonly>`); } }
+function smsHref(phone, body) { return `sms:${digits(phone)}?&body=${encodeURIComponent(body)}`; }
+function confirmText(l) {
+  const f = famOf(l), s = stu(l.studentId);
+  return `Hi ${f.guardian || ''}, it's ${S.settings.teacherName}. Checking that ${s.name}'s piano lesson on ${when(l.start)} still works. Tap to confirm: ${f.portalUrl}`;
+}
+
+// ---------- load ----------
+async function refresh() {
+  if (role === 'parent') { P = await api('getParentState'); renderParent(); }
+  else { S = await api('getTeacherState'); renderTeacher(); }
+  renderDemoBar();
+}
+
+// ---------- teacher shell ----------
+const TABS = [['today', 'Today'], ['week', 'Week'], ['students', 'Families'], ['map', 'Map'], ['billing', 'Billing'], ['settings', 'Settings']];
+function renderTeacher() {
+  $('#studio').textContent = S.settings.studioName || '';
+  const a = S.alerts, n = a.needsCall.length + a.requests.length + a.payments.length + a.review.length;
+  $('#tabs').innerHTML = TABS.map(([k, v]) => `<button data-tab="${k}" aria-current="${view === k}">${v}${k === 'today' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('');
+  $('#tabs').hidden = false;
+  ({ today: vToday, week: vWeek, students: vStudents, map: vMap, billing: vBilling, settings: vSettings })[view]();
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; view = b.dataset.tab; try { history.replaceState(null, '', '#' + view); } catch (x) { } window.scrollTo(0, 0); renderTeacher(); });
+
+// ---------- TODAY ----------
+function vToday() {
+  const now = nowD(), today = dkey(now), a = S.alerts, L = id => byId(S.lessons, id);
+  const actions = [];
+  a.needsCall.map(L).filter(Boolean).sort((x, y) => x.start < y.start ? -1 : 1).forEach(l => {
+    const f = famOf(l), s = stu(l.studentId);
+    actions.push(`<div class="action"><div class="row"><span class="chip st-needs_call">Call needed</span><span class="what">${esc(s.name)} · ${esc(when(l.start))}</span></div>
+      <div class="why">No reply to the confirmation request. ${esc(f.guardian)} · <span class="num">${esc(f.phone || 'no phone on file')}</span></div>
+      <div class="row">${f.phone ? `<a class="btn small primary" href="tel:${esc(digits(f.phone))}">Call</a><a class="btn small" href="${esc(smsHref(f.phone, confirmText(l)))}">Text</a>` : ''}
+      <button class="btn small" data-do="confirm" data-id="${l.id}">They confirmed</button><button class="btn small" data-do="open" data-id="${l.id}">Cancel or move</button></div></div>`);
+  });
+  a.requests.map(id => byId(S.requests, id)).filter(Boolean).forEach(r => {
+    const s = stu(r.studentId), f = byId(S.families, r.familyId) || {}, old = r.lessonId && byId(S.lessons, r.lessonId);
+    if (r.type === 'cancel') {
+      actions.push(`<div class="action"><div class="row"><span class="chip st-reminded">Late cancel</span><span class="what">${esc(s.name)} · ${esc(when(r.start))}</span></div>
+      <div class="why">${esc(f.guardian)} cancelled inside your notice window.${r.note ? ' “' + esc(r.note) + '”' : ''}</div>
+      <div class="row"><button class="btn small primary" data-do="latecharge" data-id="${r.id}">Charge ${money(s.rate)}</button><button class="btn small" data-do="latewaive" data-id="${r.id}">Waive</button></div></div>`);
+    } else {
+      actions.push(`<div class="action"><div class="row"><span class="chip st-scheduled">${r.type === 'new' ? 'New booking' : 'Reschedule'}</span><span class="what">${esc(s.name)} → ${esc(when(r.start))}</span></div>
+      <div class="why">${esc(f.guardian)}${old ? ' wants to move from ' + esc(when(old.start)) : ' wants an extra lesson'}.${r.note ? ' “' + esc(r.note) + '”' : ''}</div>
+      <div class="row"><button class="btn small primary" data-do="approve" data-id="${r.id}">Approve</button><button class="btn small" data-do="decline" data-id="${r.id}">Decline</button></div></div>`);
+    }
+  });
+  a.payments.map(id => byId(S.ledger, id)).filter(Boolean).forEach(e => {
+    const f = byId(S.families, e.familyId) || {};
+    actions.push(`<div class="action"><div class="row"><span class="chip st-confirmed">Payment</span><span class="what">${esc(f.guardian)} reported <span class="num">${money(e.amount)}</span></span></div>
+      <div class="why">${esc(e.description)} · ${esc(e.date)}. Check your ${esc(e.method || 'account')}, then mark it received.</div>
+      <div class="row"><button class="btn small primary" data-do="payok" data-id="${e.id}">Mark received</button><button class="btn small" data-do="payvoid" data-id="${e.id}">Not received</button></div></div>`);
+  });
+  a.review.map(L).filter(Boolean).forEach(l => {
+    const s = stu(l.studentId);
+    actions.push(`<div class="action"><div class="row">${chip(l.status)}<span class="what">Did ${esc(s.name)}’s lesson happen?</span></div><div class="why">${esc(when(l.start))} was never confirmed.</div>
+      <div class="row"><button class="btn small primary" data-do="complete" data-id="${l.id}">Yes, completed</button><button class="btn small" data-do="noshow" data-id="${l.id}">No-show</button><button class="btn small" data-do="cancelq" data-id="${l.id}">Didn’t happen</button></div></div>`);
+  });
+  const wk = S.lessons.filter(l => l.start >= fmtL(now) && l.start < dkey(addD(now, 7)) && l.status !== 'cancelled');
+  const conf = wk.filter(l => l.status === 'confirmed').length;
+  const owed = S.families.reduce((t, f) => t + Math.max(0, f.balance), 0);
+  const todays = S.lessons.filter(l => l.start.slice(0, 10) === today && l.status !== 'cancelled');
+  $('#app').innerHTML = `
+    <h1>${esc(DAYL[now.getDay()])}, ${MON[now.getMonth()]} ${now.getDate()}</h1>
+    <p class="lede">${todays.length ? `${todays.length} lesson${todays.length > 1 ? 's' : ''} today.` : 'No lessons today.'} ${actions.length ? `${actions.length} thing${actions.length > 1 ? 's' : ''} need you.` : 'Nothing needs you right now.'}</p>
+    <div class="stats">
+      <div class="stat"><div class="v">${wk.length}</div><div class="k">lessons in the next 7 days</div></div>
+      <div class="stat"><div class="v">${wk.length ? Math.round(conf / wk.length * 100) : 0}%</div><div class="k">already confirmed</div></div>
+      <div class="stat"><div class="v">${money(owed)}</div><div class="k">owed by families</div></div>
+    </div>
+    <div class="split">
+      <section><h2>Needs you</h2>${actions.join('') || '<div class="empty">All caught up. Confirmations go out on their own and you’ll see anyone who doesn’t answer here.</div>'}</section>
+      <section><div class="row"><h2 class="sp">Today’s route</h2><button class="btn small" data-do="add">Add lesson</button></div><div id="route"><div class="muted">Loading…</div></div></section>
+    </div>`;
+  drawRoute('#route', today);
+  $('#app').onclick = todayClick;
+}
+async function drawRoute(sel, key) {
+  const r = await api('dayRoute', key), box = $(sel); if (!box) return;
+  const u = S.settings.units === 'km' ? 'km' : 'mi', conv = k => k == null ? '' : (u === 'km' ? k : k * 0.621371).toFixed(1) + ' ' + u;
+  if (!r.stops.length) { box.innerHTML = '<div class="empty">No lessons on this day.</div>'; return; }
+  box.innerHTML = `<ul class="timeline">${r.stops.map((s, i) => `
+    ${i ? `<li class="gap ${s.tight ? 'tight' : ''}">${s.sameStop ? 'Same house' : `${s.driveMin} min drive (${conv(s.km)})`} · ${s.gapMin} min between lessons${s.tight ? ', tight' : ''}</li>` : (s.driveMin ? `<li class="gap">${s.driveMin} min from home</li>` : '')}
+    <li class="stop" data-do="open" data-id="${s.lessonId}"><div class="t">${tm(s.start)}<small>${s.minutes} min</small></div>
+    <div><div class="row"><span class="who">${esc(s.student)}</span>${chip(s.status)}</div><div class="meta">${esc(s.address || 'No address on file')}</div></div></li>`).join('')}</ul>
+    <p class="row"><span class="muted sp">About ${r.totalDriveMin} min of driving${r.driveHomeMin ? ', home included' : ''}.</span>${r.mapsUrl ? ext(r.mapsUrl, 'Open route in Google Maps', 'btn small dark') : ''}</p>`;
+}
+async function todayClick(e) {
+  const b = e.target.closest('[data-do]'); if (!b) return;
+  const id = b.dataset.id, d = b.dataset.do;
+  if (d === 'open') return lessonModal(id);
+  if (d === 'add') return lessonForm({});
+  if (d === 'confirm') return act('setLessonStatus', [id, 'confirmed', { via: 'phone' }], 'Marked confirmed.');
+  if (d === 'approve') return act('approveRequest', [id], 'Booked. The family gets a confirmation email.');
+  if (d === 'decline') return declineModal(id);
+  if (d === 'latecharge') return act('resolveLateCancel', [id, true], 'Late-cancel fee added.');
+  if (d === 'latewaive') return act('resolveLateCancel', [id, false], 'Waived.');
+  if (d === 'payok') return act('confirmPayment', [id], 'Payment recorded.');
+  if (d === 'payvoid') return act('voidEntry', [id], 'Removed.');
+  if (d === 'complete') return act('setLessonStatus', [id, 'completed'], 'Marked completed.');
+  if (d === 'noshow') return act('setLessonStatus', [id, 'no_show', { charge: true }], 'No-show recorded and billed.');
+  if (d === 'cancelq') return act('setLessonStatus', [id, 'cancelled'], 'Marked cancelled.');
+}
+function declineModal(id) {
+  modal(`<h3>Decline this request</h3><p class="muted">The family gets an email with a link to pick another time.</p><label>Note to the family (optional)<textarea id="dn" placeholder="That week is full. Thursday at 4:30 is open."></textarea></label><p class="row"><button class="btn primary" id="dgo">Send</button></p>`,
+    ov => ov.querySelector('#dgo').onclick = async () => { await act('declineRequest', [id, $('#dn').value], 'Declined and emailed.'); closeModal(); });
+}
+
+// ---------- lesson modal ----------
+function lessonModal(id) {
+  const l = byId(S.lessons, id); if (!l) return;
+  const s = stu(l.studentId), f = famOf(l), past = addM(l.start, l.minutes) < S.now, live = l.status !== 'cancelled';
+  modal(`<h3 style="font-size:24px">${esc(s.name)}</h3><p class="row"><span class="t">${esc(when(l.start))} · ${l.minutes} min</span>${chip(l.status)}</p>
+    <p class="muted">${esc(f.guardian)} · <span class="num">${esc(f.phone || '')}</span> · ${esc(f.email || '')}<br>${esc(f.address || '')}${l.confirmedVia && l.status === 'confirmed' ? `<br>Confirmed by ${esc(l.confirmedVia)}${l.confirmedAt ? ' on ' + esc(dayLabel(l.confirmedAt)) : ''}` : ''}${l.confirmSentAt && l.status !== 'confirmed' ? `<br>Confirmation request sent ${esc(when(l.confirmSentAt))}` : ''}</p>
+    <div class="row">${f.phone ? `<a class="btn small" href="tel:${esc(digits(f.phone))}">Call</a><a class="btn small" href="${esc(smsHref(f.phone, confirmText(l)))}">Text</a>` : ''}${f.email ? `<a class="btn small" href="mailto:${esc(f.email)}">Email</a>` : ''}${f.address ? ext('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(f.address), 'Map') : ''}</div>
+    ${live ? `<h2>Status</h2><div class="row">
+      ${!past && l.status !== 'confirmed' ? `<button class="btn small" data-m="send">Send confirmation now</button><button class="btn small" data-m="confirm">Mark confirmed</button>` : ''}
+      ${past && l.status !== 'completed' ? `<button class="btn small primary" data-m="complete">Mark completed</button><button class="btn small" data-m="noshow">No-show (bill)</button>` : ''}
+      ${l.status === 'completed' ? '<span class="muted">Done and billed.</span>' : ''}
+    </div>` : '<p class="muted">This lesson was cancelled.</p>'}
+    ${live && !past ? `<h2>Move it</h2><div class="grid3"><label>Date<input type="date" id="md" value="${l.start.slice(0, 10)}"></label><label>Time<input type="time" id="mt" step="300" value="${l.start.slice(11, 16)}"></label><label>Minutes<input type="number" id="mm" value="${l.minutes}" min="15" step="15"></label></div>
+      <p class="row"><button class="btn small dark" data-m="move">Save new time</button><button class="btn small" data-m="suggest">Suggest times near other lessons</button></p><div class="sugg" id="sg"></div>
+      <h2>Cancel</h2><div class="grid2"><label class="check"><input type="checkbox" id="cn" checked> Email the family</label><label class="check"><input type="checkbox" id="cc"> Charge the lesson fee</label>
+      ${l.seriesId ? '<label class="check"><input type="checkbox" id="cf"> Also cancel every later lesson in this weekly series</label>' : ''}</div>
+      <p class="row"><button class="btn small" data-m="cancel" style="color:var(--call)">Cancel lesson</button></p>` : ''}
+    <h2>Lesson notes</h2><p class="muted" style="margin-top:-6px">Families see these in their portal. Practice goals work well here.</p>
+    <textarea id="mn" placeholder="What to practice this week">${esc(l.notes || '')}</textarea><p class="row"><button class="btn small" data-m="notes">Save notes</button><span class="sp"></span><button class="btn link small" data-m="delete">Delete (entered by mistake)</button></p>`,
+  ov => ov.onclick = async e => {
+    const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m;
+    try {
+      if (m === 'send') { await act('sendConfirmNow', [id], 'Confirmation request sent.'); closeModal(); }
+      if (m === 'confirm') { await act('setLessonStatus', [id, 'confirmed', { via: 'teacher' }], 'Marked confirmed.'); closeModal(); }
+      if (m === 'complete') { await act('setLessonStatus', [id, 'completed'], 'Completed.'); closeModal(); }
+      if (m === 'noshow') { await act('setLessonStatus', [id, 'no_show', { charge: true }], 'No-show billed.'); closeModal(); }
+      if (m === 'notes') { await act('saveLessonNotes', [id, $('#mn').value], 'Notes saved.'); }
+      if (m === 'delete') { b.outerHTML = '<button class="btn small" data-m="delete2" style="color:var(--call)">Yes, delete it</button>'; }
+      if (m === 'delete2') { await act('deleteLesson', [id], 'Deleted.'); closeModal(); }
+      if (m === 'cancel') { const r = await act('setLessonStatus', [id, 'cancelled', { notify: $('#cn').checked, charge: $('#cc').checked, scope: $('#cf') && $('#cf').checked ? 'future' : 'this' }], 'Cancelled.'); closeModal(); }
+      if (m === 'move') { const r = await act('saveLesson', [{ id, studentId: l.studentId, start: $('#md').value + 'T' + $('#mt').value, minutes: +$('#mm').value }], 'Moved. A new confirmation goes out automatically.'); showWarnings(r); if (!r.warnings.length) closeModal(); }
+      if (m === 'suggest') { const sl = await api('findSlots', l.studentId, { excludeLessonId: id, minutes: l.minutes }); fillSuggest('#sg', sl, (d, t) => { $('#md').value = d; $('#mt').value = t; }); }
+    } catch (x) { }
+  });
+}
+function fillSuggest(sel, slots, pick) {
+  const box = $(sel);
+  if (!slots.length) { box.innerHTML = '<div class="empty">No open times fit. Add availability in Settings.</div>'; return; }
+  box.innerHTML = slots.slice(0, 8).map(x => `<button data-s="${x.start}"><span><b>${esc(when(x.start))}</b><br><span class="muted">${x.after ? 'after ' + esc(x.after) : x.before ? 'before ' + esc(x.before) : 'open day'}${x.after && x.before ? ', before ' + esc(x.before) : ''}</span></span><span class="num ${x.fit === 'great' ? '' : 'muted'}">+${x.detourMin} min drive</span></button>`).join('');
+  box.onclick = e => { const b = e.target.closest('[data-s]'); if (b) { pick(b.dataset.s.slice(0, 10), b.dataset.s.slice(11, 16)); box.querySelectorAll('button').forEach(x => x.style.borderColor = ''); b.style.borderColor = 'var(--felt)'; } };
+}
+function showWarnings(r) { if (r && r.warnings && r.warnings.length) modal(`<h3>Saved, with a heads-up</h3><div class="warn">${r.warnings.map(esc).join('<br>')}</div><p><button class="btn" data-close>OK</button></p>`); }
+
+function lessonForm(pre) {
+  const studs = S.students.filter(s => s.active !== false).sort((a, b) => a.name < b.name ? -1 : 1);
+  const d0 = pre.start || dkey(addD(nowD(), 1)) + 'T15:30';
+  modal(`<h3 style="font-size:22px">Add lessons</h3>
+    <div class="grid2"><label>Student<select id="ls">${studs.map(s => `<option value="${s.id}" ${s.id === pre.studentId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <label>Repeat weekly<select id="lr"><option value="1">One time</option><option value="4">4 weeks</option><option value="8">8 weeks</option><option value="12" selected>12 weeks</option><option value="16">16 weeks</option><option value="36">School year (36)</option></select></label></div>
+    <div class="grid3" style="margin-top:12px"><label>Date<input type="date" id="ld" value="${d0.slice(0, 10)}"></label><label>Time<input type="time" id="lt" step="300" value="${d0.slice(11, 16)}"></label><label>Minutes<input type="number" id="lm" min="15" step="15" value=""></label></div>
+    <p class="row"><button class="btn small" id="lsg">Suggest times that fit my route</button></p><div class="sugg" id="lsgb"></div>
+    <p class="row"><button class="btn primary" id="lgo">Save</button></p>`,
+  ov => {
+    const setMin = () => { const s = stu($('#ls').value); $('#lm').value = pre.minutes || s.minutes || 45; };
+    setMin(); $('#ls').onchange = () => { setMin(); $('#lsgb').innerHTML = ''; };
+    $('#lsg').onclick = async () => fillSuggest('#lsgb', await api('findSlots', $('#ls').value, { minutes: +$('#lm').value }), (d, t) => { $('#ld').value = d; $('#lt').value = t; });
+    $('#lgo').onclick = async () => { try { const r = await act('saveLesson', [{ studentId: $('#ls').value, start: $('#ld').value + 'T' + $('#lt').value, minutes: +$('#lm').value, repeatWeeks: +$('#lr').value }], 'Saved.'); closeModal(); showWarnings(r); } catch (x) { } };
+  });
+}
+
+// ---------- WEEK ----------
+function vWeek() {
+  const now = nowD(), mon = addD(now, -((now.getDay() + 6) % 7) + weekOff * 7), days = [...Array(7)].map((_, i) => addD(mon, i));
+  const keys = days.map(dkey), ls = S.lessons.filter(l => keys.includes(l.start.slice(0, 10)) && l.status !== 'cancelled');
+  const hmn = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  let lo = 15 * 60, hi = 19 * 60;
+  S.availability.forEach(w => { lo = Math.min(lo, hmn(w.start)); hi = Math.max(hi, hmn(w.end)); });
+  ls.forEach(l => { lo = Math.min(lo, hmn(l.start.slice(11))); hi = Math.max(hi, hmn(l.start.slice(11)) + +l.minutes); });
+  lo = Math.floor(lo / 60) * 60; hi = Math.ceil(hi / 60) * 60;
+  const ppm = 1.45, H = (hi - lo) * ppm;
+  const hrs = []; for (let m = lo; m < hi; m += 60) hrs.push(`<div class="hr" style="top:${(m - lo) * ppm}px">${((m / 60 + 11) % 12 + 1)}${m < 720 ? 'a' : 'p'}</div>`);
+  const cols = days.map((d, i) => {
+    const av = S.availability.filter(w => +w.weekday === d.getDay()).map(w => `<div class="avail" style="top:${(hmn(w.start) - lo) * ppm}px;height:${(hmn(w.end) - hmn(w.start)) * ppm}px"></div>`).join('');
+    const items = ls.filter(l => l.start.slice(0, 10) === keys[i]).map(l => `<button class="ls st-${l.status}" data-id="${l.id}" style="top:${(hmn(l.start.slice(11)) - lo) * ppm}px;height:${l.minutes * ppm - 2}px"><b>${esc(stu(l.studentId).name?.split(' ')[0])}</b>${tmShort(l.start)}</button>`).join('');
+    return `<div class="col" style="height:${H}px">${hrs.map(h => h.replace(/>\d+[ap]</, '><')).join('')}${av}${items}</div>`;
+  }).join('');
+  const agenda = days.map((d, i) => { const dl = ls.filter(l => l.start.slice(0, 10) === keys[i]).sort((a, b) => a.start < b.start ? -1 : 1); return dl.length ? `<h3>${DAYL[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}</h3>` + dl.map(l => `<div class="arow" data-id="${l.id}"><span class="t">${tm(l.start)}</span><span><b>${esc(stu(l.studentId).name)}</b><br><span class="muted">${esc(town(famOf(l)))} · ${l.minutes} min</span></span>${chip(l.status)}</div>`).join('') : ''; }).join('');
+  const conf = ls.filter(l => l.status === 'confirmed').length;
+  $('#app').innerHTML = `<div class="row"><h1 class="sp">Week of ${MON[mon.getMonth()]} ${mon.getDate()}</h1>
+    <button class="btn small" data-w="-1">Previous</button><button class="btn small" data-w="0">This week</button><button class="btn small" data-w="1">Next</button><button class="btn small primary" data-w="add">Add lesson</button></div>
+    <p class="lede">${ls.length} lessons · ${conf} confirmed · ${ls.filter(l => l.status === 'needs_call').length} need a call. Shaded areas are your open hours.</p>
+    <div class="wk"><div class="hd"></div>${days.map((d, i) => `<div class="hd ${keys[i] === dkey(now) ? 'today' : ''}">${DAY[d.getDay()]} ${d.getDate()}</div>`).join('')}
+    <div class="hrs" style="height:${H}px">${hrs.join('')}</div>${cols}</div>
+    <div class="agenda">${agenda || '<div class="empty">No lessons this week.</div>'}</div>`;
+  $('#app').onclick = e => {
+    const w = e.target.closest('[data-w]'); if (w) { if (w.dataset.w === 'add') return lessonForm({}); weekOff = w.dataset.w === '0' ? 0 : weekOff + +w.dataset.w; return vWeek(); }
+    const l = e.target.closest('[data-id]'); if (l) lessonModal(l.dataset.id);
+  };
+}
+
+// ---------- FAMILIES ----------
+let q = '';
+function vStudents() {
+  const list = S.families.filter(f => !q || JSON.stringify([f.guardian, f.address, S.students.filter(s => s.familyId === f.id).map(s => s.name)]).toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => a.guardian < b.guardian ? -1 : 1);
+  $('#app').innerHTML = `<div class="row"><h1 class="sp">Families</h1><button class="btn primary" data-f="new">Add family</button></div>
+    <p class="lede">${S.students.filter(s => s.active !== false).length} active students in ${S.families.length} families. Each family gets a private link to confirm, book and pay.</p>
+    <input id="q" placeholder="Search names or towns" value="${esc(q)}" style="max-width:420px;margin-bottom:16px">
+    <div class="cards">${list.map(f => {
+      const kids = S.students.filter(s => s.familyId === f.id);
+      return `<div class="card"><div class="row"><h3 class="sp">${esc(f.guardian)}${f.guardian2 ? ' & ' + esc(f.guardian2) : ''}</h3><span class="num ${f.balance > 0 ? '' : 'muted'}">${f.balance > 0 ? money(f.balance) + ' due' : 'Paid up'}</span></div>
+      <div class="muted" style="font-size:14px">${esc(f.address || 'No address')}${f.lat === '' || f.lat == null ? ' · <span style="color:var(--call)">not on map</span>' : ''}</div>
+      <ul style="padding-left:18px;margin:10px 0">${kids.map(s => `<li><b>${esc(s.name)}</b> <span class="muted">· ${esc(s.level || 'level not set')} · ${s.minutes} min · ${money(s.rate)}${s.active === false ? ' · inactive' : ''}</span></li>`).join('')}</ul>
+      <div class="muted" style="font-size:14px"><span class="num">${esc(f.phone || '')}</span> · ${esc(f.email || '')} · prefers ${esc(f.contactPref || 'email')}</div>
+      <div class="row" style="margin-top:10px"><button class="btn small" data-f="edit" data-id="${f.id}">Edit</button><button class="btn small" data-f="link" data-id="${f.id}">Copy family link</button>${f.phone ? `<a class="btn small" href="tel:${esc(digits(f.phone))}">Call</a>` : ''}</div></div>`;
+    }).join('') || '<div class="empty">No families yet. Add your first one.</div>'}</div>`;
+  const qi = $('#q'); qi.oninput = () => { q = qi.value; const p = qi.selectionStart; vStudents(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
+  $('#app').onclick = e => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    if (b.dataset.f === 'new') familyForm(null);
+    if (b.dataset.f === 'edit') familyForm(byId(S.families, b.dataset.id));
+    if (b.dataset.f === 'link') copy(byId(S.families, b.dataset.id).portalUrl);
+  };
+}
+function familyForm(f) {
+  f = f || { contactPref: 'email' };
+  const kids = f.id ? S.students.filter(s => s.familyId === f.id) : [];
+  const srow = s => `<div class="srow" data-sid="${s.id || ''}"><label>Student<input data-k="name" value="${esc(s.name || '')}" placeholder="First and last name"></label><label>Level<input data-k="level" value="${esc(s.level || '')}" placeholder="Beginner"></label>
+    <label>Min<input data-k="minutes" type="number" step="15" value="${s.minutes || S.settings.defaultMinutes}"></label><label>Rate $<input data-k="rate" type="number" step="5" value="${s.rate ?? S.settings.defaultRate}"></label><label class="check"><input type="checkbox" data-k="active" ${s.active === false ? '' : 'checked'}> Active</label></div>`;
+  modal(`<h3 style="font-size:22px">${f.id ? 'Edit family' : 'Add a family'}</h3><form id="ff" class="grid2" style="margin-top:12px">
+    <label>Parent or guardian<input name="guardian" value="${esc(f.guardian || '')}" required></label><label>Second guardian <span class="h">optional</span><input name="guardian2" value="${esc(f.guardian2 || '')}"></label>
+    <label>Email<input name="email" type="email" value="${esc(f.email || '')}"></label><label>Second email<input name="email2" type="email" value="${esc(f.email2 || '')}"></label>
+    <label>Mobile phone<input name="phone" type="tel" value="${esc(f.phone || '')}"></label><label>Second phone<input name="phone2" type="tel" value="${esc(f.phone2 || '')}"></label>
+    <label style="grid-column:1/-1">Lesson address <span class="h">Used for the map and route planning</span><input name="address" value="${esc(f.address || '')}" placeholder="Street, town, state"></label>
+    <label>Send reminders by<select name="contactPref">${[['email', 'Email'], ['text', 'Text'], ['both', 'Email and text']].map(([v, t]) => `<option value="${v}" ${f.contactPref === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label>Notes<input name="notes" value="${esc(f.notes || '')}" placeholder="Gate code, dog, parking"></label></form>
+    <h2>Students</h2><div id="kids">${kids.map(srow).join('') || srow({})}</div><p><button class="btn small" id="addk">Add another student</button></p>
+    <p class="row"><button class="btn primary" id="fgo">Save family</button><span class="sp"></span>${f.id ? '<button class="btn link small" id="fdel">Delete family</button><button class="btn link small" id="ftok">Reset family link</button>' : ''}</p>`,
+  ov => {
+    $('#addk').onclick = () => $('#kids').insertAdjacentHTML('beforeend', srow({}));
+    $('#fgo').onclick = async () => {
+      const d = form($('#ff')); d.id = f.id; if (f.id && d.address === f.address) { d.lat = f.lat; d.lng = f.lng; } else { d.lat = ''; d.lng = ''; }
+      d.students = [...ov.querySelectorAll('.srow')].map(r => { const o = { id: r.dataset.sid || undefined }; r.querySelectorAll('[data-k]').forEach(i => o[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value); return o; });
+      try { await act('saveFamily', [d], 'Family saved.'); closeModal(); } catch (x) { }
+    };
+    if (f.id) {
+      $('#fdel').onclick = e => { e.target.outerHTML = '<button class="btn small" id="fdel2" style="color:var(--call)">Delete family, students and lessons</button>'; $('#fdel2').onclick = async () => { await act('deleteFamily', [f.id], 'Deleted.'); closeModal(); }; };
+      $('#ftok').onclick = async () => { await act('regenerateToken', [f.id], 'New link created. The old one stops working.'); closeModal(); };
+    }
+  });
+}
+
+// ---------- MAP ----------
+function vMap() {
+  mapDay = mapDay || dkey(nowD());
+  const studs = S.students.filter(s => s.active !== false).sort((a, b) => a.name < b.name ? -1 : 1);
+  $('#app').innerHTML = `<div class="row"><h1 class="sp">Map and routes</h1><button class="btn small" data-mp="-1">Previous day</button><input type="date" id="mday" value="${mapDay}" style="width:auto"><button class="btn small" data-mp="1">Next day</button></div>
+    <p class="lede">Every family on one map. Red is the route for ${esc(dayLabel(mapDay + 'T00:00'))}. Book new students on days you’re already nearby.</p>
+    <div class="split"><section>${LIVE ? '<div class="fig" id="gmap" style="min-height:0"><div class="loading">Loading Google map…</div></div><p></p>' : ''}<div class="fig" id="svgmap"><svg id="msvg" role="img" aria-label="Map of student homes"></svg></div>
+      <div class="legend"><span><svg width="12" height="12"><rect width="12" height="12" fill="currentColor"/></svg> Home</span><span><svg width="12" height="12"><circle cx="6" cy="6" r="6" fill="#c8102e"/></svg> On this day’s route</span><span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="#9a9a9a"/></svg> Other families</span><span>Schematic: straight lines, not roads</span></div></section>
+    <section><h2 style="margin-top:0">Stops</h2><div id="mroute"></div>
+      <h2>Find the best time for a student</h2><p class="muted" style="margin-top:-6px">Ranks your open hours by how much extra driving each one adds.</p>
+      <div class="row"><select id="fs" style="flex:1">${studs.map(s => `<option value="${s.id}">${esc(s.name)} · ${esc(town(byId(S.families, s.familyId) || {}))}</option>`).join('')}</select><button class="btn dark" id="fgo2">Find times</button></div><div class="sugg" id="fsb"></div></section></div>`;
+  drawRoute('#mroute', mapDay);
+  api('dayRoute', mapDay).then(r => drawMap(r));
+  if (LIVE) api('staticMap', mapDay).then(m => { const g = $('#gmap'); if (g) g.innerHTML = `<img alt="Google map of the route" src="${esc(m.dataUri)}">`; }).catch(() => { const g = $('#gmap'); if (g) g.remove(); });
+  $('#mday').onchange = e => { mapDay = e.target.value; vMap(); };
+  $('#fgo2').onclick = async () => fillSuggest('#fsb', await api('findSlots', $('#fs').value, {}), (d, t) => lessonForm({ studentId: $('#fs').value, start: d + 'T' + t }));
+  $('#app').onclick = e => { const b = e.target.closest('[data-mp]'); if (b) { mapDay = dkey(addD(parse(mapDay + 'T00:00'), +b.dataset.mp)); vMap(); } const st = e.target.closest('.stop'); if (st) lessonModal(st.dataset.id); };
+}
+let mapRO = null;
+function drawMap(r) {
+  const svg = $('#msvg'); if (!svg) return;
+  const pts = S.families.filter(f => f.lat !== '' && f.lat != null).map(f => ({ lat: +f.lat, lng: +f.lng, f }));
+  const home = S.settings.homeLat !== '' && S.settings.homeLat != null ? { lat: +S.settings.homeLat, lng: +S.settings.homeLng } : null;
+  const all = pts.concat(home ? [home] : []);
+  if (mapRO) mapRO.disconnect();
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+    if (!all.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="currentColor">Add addresses to see families here.</text>`; return; }
+    const lat0 = all.reduce((t, p) => t + p.lat, 0) / all.length, k = Math.cos(lat0 * Math.PI / 180);
+    let x0 = Math.min(...all.map(p => p.lng * k)), x1 = Math.max(...all.map(p => p.lng * k)), y0 = Math.min(...all.map(p => p.lat)), y1 = Math.max(...all.map(p => p.lat));
+    const span = Math.max(x1 - x0, y1 - y0, 0.01), padd = 34, sc = Math.min((W - padd * 2) / Math.max(x1 - x0, span * 0.3), (H - padd * 2) / Math.max(y1 - y0, span * 0.3));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, X = p => W / 2 + (p.lng * k - cx) * sc, Y = p => H / 2 - (p.lat - cy) * sc;
+    const route = r.stops.filter(s => s.lat != null), onRoute = new Set(route.map(s => s.familyId));
+    const path = (home ? [home] : []).concat(route).concat(home && route.length ? [home] : []);
+    let g = '';
+    for (let i = 1; i < 4; i++) g += `<line x1="0" x2="${W}" y1="${H * i / 4}" y2="${H * i / 4}" stroke="currentColor" opacity=".06"/><line y1="0" y2="${H}" x1="${W * i / 4}" x2="${W * i / 4}" stroke="currentColor" opacity=".06"/>`;
+    if (path.length > 1) g += `<polyline points="${path.map(p => X(p).toFixed(1) + ',' + Y(p).toFixed(1)).join(' ')}" fill="none" stroke="#c8102e" stroke-width="3" stroke-linejoin="round" stroke-dasharray="7 5" opacity=".85"/>`;
+    pts.filter(p => !onRoute.has(p.f.id)).forEach(p => { g += `<g><circle cx="${X(p)}" cy="${Y(p)}" r="6" fill="#9a9a9a" stroke="var(--bg)" stroke-width="2"><title>${esc(p.f.guardian)} · ${esc(p.f.address)}</title></circle>${W > 520 ? `<text x="${X(p) + 9}" y="${Y(p) + 4}" font-size="12" fill="currentColor" opacity=".55">${esc(p.f.guardian.split(' ').slice(-1)[0])}</text>` : ''}</g>`; });
+    if (home) g += `<rect x="${X(home) - 8}" y="${Y(home) - 8}" width="16" height="16" rx="3" fill="currentColor"/><text x="${X(home) + 13}" y="${Y(home) + 5}" font-size="13" font-weight="700" fill="currentColor">Home</text>`;
+    const seen = {};
+    route.forEach((s, i) => { const key = s.familyId; const off = (seen[key] = (seen[key] || 0) + 1) - 1; g += `<g><circle cx="${X(s) + off * 14}" cy="${Y(s)}" r="13" fill="#c8102e" stroke="var(--bg)" stroke-width="2"/><text x="${X(s) + off * 14}" y="${Y(s) + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${i + 1}</text></g>`; if (!off) g += `<text x="${X(s) + 17}" y="${Y(s) - 10}" font-size="13" font-weight="600" fill="currentColor">${esc(s.student.split(' ')[0])}${route.filter(o => o.familyId === key).length > 1 ? ' +' : ''}</text>`; });
+    svg.innerHTML = g;
+  };
+  mapRO = new ResizeObserver(draw); mapRO.observe(svg); draw();
+}
+
+// ---------- BILLING ----------
+function vBilling() {
+  const fams = [...S.families].sort((a, b) => b.balance - a.balance), owed = fams.reduce((t, f) => t + Math.max(0, f.balance), 0);
+  const pend = fams.reduce((t, f) => t + f.pending, 0), m = S.now.slice(0, 7);
+  const got = S.ledger.filter(e => e.kind === 'payment' && e.status === 'posted' && e.date.slice(0, 7) === m).reduce((t, e) => t + +e.amount, 0);
+  const billed = S.ledger.filter(e => e.kind === 'charge' && e.date.slice(0, 7) === m).reduce((t, e) => t + +e.amount, 0);
+  const last = id => S.ledger.filter(e => e.familyId === id && e.kind === 'payment' && e.status === 'posted').sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  const recent = [...S.ledger].sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 25);
+  $('#app').innerHTML = `<div class="row"><h1 class="sp">Billing</h1><button class="btn" data-b="charge">Add charge</button><button class="btn primary" data-b="pay">Record payment</button></div>
+    <p class="lede">Lessons bill themselves when they’re completed. Families pay through their link with Venmo, PayPal, Zelle or a card link you set up.</p>
+    <div class="stats"><div class="stat"><div class="v">${money(owed)}</div><div class="k">outstanding</div></div><div class="stat"><div class="v">${money(pend)}</div><div class="k">reported, waiting on you</div></div>
+    <div class="stat"><div class="v">${money(got)}</div><div class="k">collected this month</div></div><div class="stat"><div class="v">${money(billed)}</div><div class="k">billed this month</div></div></div>
+    <h2>By family</h2><table class="stack"><thead><tr><th>Family</th><th class="r">Balance</th><th>Last payment</th><th></th></tr></thead><tbody>
+    ${fams.map(f => { const lp = last(f.id); return `<tr><td><b>${esc(f.guardian)}</b>${f.pending ? `<br><span class="muted" style="font-size:13px">${money(f.pending)} reported</span>` : ''}</td><td class="r num">${money(f.balance)}</td><td>${lp ? esc(lp.date) + ' · ' + money(lp.amount) + (lp.method ? ' · ' + esc(lp.method) : '') : '<span class="muted">None yet</span>'}</td>
+      <td><div class="row"><button class="btn small" data-b="pay" data-id="${f.id}">Payment</button><button class="btn small" data-b="stmt" data-id="${f.id}">Email statement</button></div></td></tr>`; }).join('')}</tbody></table>
+    <h2>Recent activity</h2><table class="stack"><thead><tr><th>Date</th><th>Family</th><th>Item</th><th class="r">Amount</th><th></th></tr></thead><tbody>
+    ${recent.map(e => `<tr><td class="num">${esc(e.date)}</td><td>${esc((byId(S.families, e.familyId) || {}).guardian)}</td><td>${esc(e.description)}${e.status === 'pending' ? ' <span class="chip st-reminded">pending</span>' : ''}</td><td class="r num">${e.kind === 'payment' ? '−' : ''}${money(e.amount)}</td><td><button class="btn link small" data-b="void" data-id="${e.id}">Remove</button></td></tr>`).join('')}</tbody></table>`;
+  $('#app').onclick = async e => {
+    const b = e.target.closest('[data-b]'); if (!b) return; const id = b.dataset.id;
+    if (b.dataset.b === 'pay') moneyForm('pay', id);
+    if (b.dataset.b === 'charge') moneyForm('charge', id);
+    if (b.dataset.b === 'stmt') act('emailStatement', [id], 'Statement emailed.').catch(() => { });
+    if (b.dataset.b === 'void') { b.outerHTML = `<button class="btn small" data-b="void2" data-id="${id}" style="color:var(--call)">Confirm remove</button>`; }
+    if (b.dataset.b === 'void2') act('voidEntry', [id], 'Removed.');
+  };
+}
+function moneyForm(kind, fid) {
+  const f = fid && byId(S.families, fid);
+  modal(`<h3 style="font-size:22px">${kind === 'pay' ? 'Record a payment' : 'Add a charge'}</h3><div class="grid2" style="margin-top:12px">
+    <label>Family<select id="mf">${S.families.map(x => `<option value="${x.id}" ${x.id === fid ? 'selected' : ''}>${esc(x.guardian)} (${money(x.balance)})</option>`).join('')}</select></label>
+    <label>Amount $<input id="ma" type="number" step="0.01" min="0" value="${kind === 'pay' && f && f.balance > 0 ? f.balance : ''}"></label>
+    ${kind === 'pay' ? `<label>Method<select id="mme">${['Venmo', 'Zelle', 'PayPal', 'Cash', 'Check', 'Card', 'Other'].map(x => `<option>${x}</option>`).join('')}</select></label>` : `<label>Description<input id="mds" placeholder="Recital fee, books"></label>`}
+    <label>Date<input id="mdt" type="date" value="${dkey(nowD())}"></label></div><p><button class="btn primary" id="mgo">Save</button></p>`,
+  ov => {
+    $('#mf').onchange = () => { const x = byId(S.families, $('#mf').value); if (kind === 'pay') $('#ma').value = x.balance > 0 ? x.balance : ''; };
+    $('#mgo').onclick = async () => { try { await act(kind === 'pay' ? 'recordPayment' : 'addCharge', [{ familyId: $('#mf').value, amount: +$('#ma').value, method: $('#mme') && $('#mme').value, description: $('#mds') ? $('#mds').value : 'Payment', date: $('#mdt').value }], 'Saved.'); closeModal(); } catch (x) { } };
+  });
+}
+
+// ---------- SETTINGS ----------
+function vSettings() {
+  const s = S.settings, v = k => esc(s[k] ?? ''), ck = k => s[k] === true || s[k] === 'true' ? 'checked' : '';
+  const num = (k, label, hint) => `<label>${label}${hint ? ` <span class="h">${hint}</span>` : ''}<input type="number" name="${k}" value="${v(k)}"></label>`;
+  const txt = (k, label, hint, ph) => `<label>${label}${hint ? ` <span class="h">${hint}</span>` : ''}<input name="${k}" value="${v(k)}" placeholder="${ph || ''}"></label>`;
+  const aRow = w => `<div class="arow2"><select data-k="weekday">${DAYL.map((d, i) => `<option value="${i}" ${+w.weekday === i ? 'selected' : ''}>${d}</option>`).join('')}</select><input type="time" data-k="start" value="${w.start || '15:00'}"><input type="time" data-k="end" value="${w.end || '19:00'}"><button class="btn small link" data-rm>Remove</button></div>`;
+  $('#app').innerHTML = `<h1>Settings</h1><p class="lede">How Downbeat confirms, books and bills for you.</p>
+  <form id="sf">
+  <fieldset><legend>You</legend><div class="grid2">${txt('teacherName', 'Your name', 'shown to families')}${txt('studioName', 'Studio name')}${txt('teacherEmail', 'Email for alerts')}${txt('teacherPhone', 'Phone')}</div>
+    ${txt('homeAddress', 'Home address', 'route start and end; never shown to families')}</fieldset>
+  <fieldset><legend>Open hours</legend><p class="muted" style="margin:0">Families can only book inside these windows.</p><div id="av" style="display:grid;gap:8px">${S.availability.slice().sort((a, b) => a.weekday - b.weekday || (a.start < b.start ? -1 : 1)).map(aRow).join('')}</div>
+    <p style="margin:0"><button type="button" class="btn small" id="addav">Add a window</button></p>${txt('blockedDates', 'Days off', 'dates separated by commas', '2026-12-24, 2026-12-31')}</fieldset>
+  <fieldset><legend>Confirmations</legend><div class="grid2">${num('reminderHours', 'Ask families to confirm', 'hours before')}${num('escalateHours', 'Alert me to call if no reply by', 'hours before')}</div>
+    <label class="check"><input type="checkbox" name="autoComplete" ${ck('autoComplete')}> Mark confirmed lessons completed after they end</label>
+    <label class="check"><input type="checkbox" name="syncCalendar" ${ck('syncCalendar')}> Put lessons on my Google Calendar</label>
+    <label class="check"><input type="checkbox" name="calendarInvites" ${ck('calendarInvites')}> Also invite guardians to each lesson (their “Yes” counts as confirmed)</label>
+    <label class="check"><input type="checkbox" name="textReminders" ${ck('textReminders')}> Send automatic texts <span class="muted">(needs a Twilio account, a few cents per text)</span></label></fieldset>
+  <fieldset><legend>Booking</legend><div class="grid3"><label>Family requests<select name="bookingMode"><option value="request" ${s.bookingMode === 'request' ? 'selected' : ''}>I approve each one</option><option value="instant" ${s.bookingMode === 'instant' ? 'selected' : ''}>Book instantly</option></select></label>
+    ${num('bookingHorizonDays', 'Show open times for', 'days ahead')}${num('maxDetourMin', 'Hide times that add more than', 'minutes of driving, 0 = no limit')}${num('bufferMin', 'Buffer between lessons', 'minutes on top of drive time')}${num('minNoticeHours', 'Minimum booking notice', 'hours')}${num('cancelNoticeHours', 'Cancellation window', 'hours')}
+    ${num('defaultMinutes', 'Default lesson length', 'minutes')}${num('defaultRate', 'Default rate', 'dollars')}<label>Distance units<select name="units"><option value="mi" ${s.units !== 'km' ? 'selected' : ''}>Miles</option><option value="km" ${s.units === 'km' ? 'selected' : ''}>Kilometers</option></select></label></div></fieldset>
+  <fieldset><legend>Getting paid</legend><div class="grid2">${txt('venmo', 'Venmo username', 'no @')}${txt('paypal', 'PayPal.me name')}${txt('zelle', 'Zelle email or phone')}${txt('cardLink', 'Card payment link', 'optional, e.g. a Stripe or Square link')}</div>
+    <label class="check"><input type="checkbox" name="chargeOnComplete" ${ck('chargeOnComplete')}> Bill each lesson when it’s completed</label>
+    <label>Studio policy <span class="h">shown in each family’s portal</span><textarea name="policy">${v('policy')}</textarea></label></fieldset>
+  <p class="row"><button class="btn primary" type="submit">Save settings</button></p></form>`;
+  $('#addav').onclick = () => $('#av').insertAdjacentHTML('beforeend', aRow({ weekday: 1 }));
+  $('#av').onclick = e => { if (e.target.closest('[data-rm]')) e.target.closest('.arow2').remove(); };
+  $('#sf').onsubmit = async e => {
+    e.preventDefault();
+    const d = {}; $('#sf').querySelectorAll('[name]').forEach(i => d[i.name] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value);
+    if (!LIVE && d.homeAddress !== s.homeAddress) toast('The demo can’t look up new addresses. The live version finds them with Google Maps.');
+    const av = [...$('#av').querySelectorAll('.arow2')].map(r => { const o = {}; r.querySelectorAll('[data-k]').forEach(i => o[i.dataset.k] = i.value); return o; });
+    try { await api('saveAvailability', av); await act('saveSettings', [d], 'Settings saved.'); } catch (x) { }
+  };
+}
+
+// ---------- PARENT PORTAL ----------
+let pPick = { studentId: null, day: null, start: null, lessonId: null };
+function renderParent() {
+  const p = P, t = p.teacher;
+  $('#studio').textContent = t.studio || '';
+  $('#tabs').innerHTML = ''; $('#tabs').hidden = true;
+  const next = p.upcoming[0], sname = id => (p.students.find(s => s.id === id) || {}).name || '';
+  if (!pPick.studentId) pPick.studentId = p.students[0] && p.students[0].id;
+  if (BOOT.focusLesson && !pPick.lessonId) { const fl = p.upcoming.find(l => l.id === BOOT.focusLesson); if (fl) { pPick.lessonId = fl.id; pPick.studentId = fl.studentId; } BOOT.focusLesson = null; }
+  const pay = Math.max(0, p.balance - p.pending), note = encodeURIComponent('Piano lessons');
+  const needs = l => ['scheduled', 'reminded', 'needs_call'].includes(l.status);
+  $('#app').innerHTML = `${flash ? `<p class="ok">${esc(flash)}</p>` : ''}
+   <h1>Hi ${esc(p.family.guardian.split(' ')[0])}</h1><p class="lede">Lessons with ${esc(t.name)}. Confirm, change or book times, and pay here.</p>
+   ${next ? `<div class="hero"><div class="row"><span class="sp">Next lesson · ${esc(sname(next.studentId))}</span>${chip(next.status)}</div><div class="when">${esc(dayLabel(next.start))}<br>${tm(next.start)}</div><div>${next.minutes} minutes</div>
+     <div class="row">${needs(next) ? `<button class="btn primary" data-p="confirm" data-id="${next.id}">Yes, we’re on</button>` : ''}<button class="btn" data-p="change" data-id="${next.id}">Change or cancel</button></div></div>` : '<div class="empty">No lessons booked. Pick a time below.</div>'}
+   <div class="split" style="margin-top:8px"><section>
+   <h2 id="book">${pPick.lessonId ? 'Move ' + esc(sname(pPick.studentId)) + '’s lesson' : 'Book a lesson'}</h2>
+   ${pPick.lessonId ? `<p class="muted" style="margin-top:-6px">Currently ${esc(when((p.upcoming.find(l => l.id === pPick.lessonId) || {}).start || ''))}. <button class="btn link small" data-p="nomove">Book an extra lesson instead</button></p>` : ''}
+   ${p.students.length > 1 ? `<div class="row" style="margin-bottom:10px">${p.students.map(s => `<button class="btn small ${s.id === pPick.studentId ? 'dark' : ''}" data-p="stu" data-id="${s.id}">${esc(s.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
+   <div id="slots"></div>
+   ${p.requests.filter(r => r.type !== 'cancel').map(r => `<p class="warn">Waiting for ${esc(t.name)} to approve ${esc(sname(r.studentId))} on ${esc(when(r.start))}.</p>`).join('')}
+   <h2>Coming up</h2>${p.upcoming.length ? p.upcoming.map(l => `<div class="arow prow" style="cursor:default"><span class="t">${tmShort(l.start)}</span><span><b>${esc(dayLabel(l.start))}</b><br><span class="muted">${esc(sname(l.studentId))} · ${l.minutes} min</span></span>
+      <span class="row acts">${chip(l.status)}${needs(l) ? `<button class="btn small" data-p="confirm" data-id="${l.id}">Confirm</button>` : ''}<button class="btn small" data-p="change" data-id="${l.id}">Change</button></span></div>`).join('') : '<div class="empty">Nothing scheduled.</div>'}
+   </section><section>
+   <h2 id="pay">Balance</h2><div class="card"><div class="big">${money(p.balance)}</div>${p.pending ? `<p class="muted" style="margin:4px 0 0">${money(p.pending)} you reported is waiting for ${esc(t.name)} to confirm.</p>` : ''}
+     ${pay > 0 ? `<p class="row">${t.venmo ? ext(`https://venmo.com/${encodeURIComponent(t.venmo)}?txn=pay&amount=${pay}&note=${note}`, 'Pay with Venmo', 'btn primary') : ''}${t.paypal ? ext(`https://paypal.me/${encodeURIComponent(t.paypal)}/${pay}`, 'PayPal', 'btn') : ''}${t.cardLink ? ext(t.cardLink, 'Pay by card', 'btn') : ''}</p>
+     ${t.zelle ? `<p class="muted" style="margin:0">Zelle: <b class="num">${esc(t.zelle)}</b> <button class="btn link small" data-p="copyz">Copy</button></p>` : ''}
+     <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;min-height:32px">I already paid</summary><div class="grid2" style="margin-top:8px"><label>Amount<input id="pa" type="number" step="0.01" value="${pay}"></label><label>How<select id="pm">${['Venmo', 'Zelle', 'PayPal', 'Card', 'Cash', 'Check'].map(x => `<option>${x}</option>`).join('')}</select></label></div><p><button class="btn dark small" data-p="paid">Let ${esc(t.name)} know</button></p></details>` : '<p class="muted">You’re all paid up. Thank you!</p>'}</div>
+   ${p.past.some(l => l.notes) ? `<h2>Practice notes</h2>${p.past.filter(l => l.notes).map(l => `<div class="card" style="margin-bottom:8px"><div class="muted" style="font-size:14px">${esc(sname(l.studentId))} · ${esc(dayLabel(l.start))}</div>${esc(l.notes)}</div>`).join('')}` : ''}
+   <h2>History</h2><table><tbody>${p.ledger.slice(0, 8).map(e => `<tr><td class="num">${esc(e.date)}</td><td>${esc(e.description)}${e.status === 'pending' ? ' (pending)' : ''}</td><td class="r num">${e.kind === 'payment' ? '−' : ''}${money(e.amount)}</td></tr>`).join('')}</tbody></table>
+   <h2>Studio policy</h2><p class="muted">${esc(t.policy)}</p><p class="muted">${esc(t.name)}${t.phone ? ` · <a href="tel:${esc(digits(t.phone))}">${esc(t.phone)}</a>` : ''}${t.email ? ` · <a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ''}</p>
+   </section></div>`;
+  drawSlots();
+  $('#app').onclick = parentClick;
+}
+function drawSlots() {
+  const box = $('#slots'); if (!box) return;
+  const all = (P.slots[pPick.studentId] || []);
+  if (!all.length) { box.innerHTML = '<div class="empty">No open times right now. Contact your teacher.</div>'; return; }
+  const days = [...new Set(all.map(s => s.start.slice(0, 10)))];
+  if (!pPick.day || !days.includes(pPick.day)) pPick.day = days[0];
+  const times = all.filter(s => s.start.slice(0, 10) === pPick.day);
+  box.innerHTML = `<div class="days" role="group" aria-label="Day">${days.map(d => { const x = parse(d + 'T00:00'); return `<button data-p="day" data-d="${d}" aria-pressed="${d === pPick.day}">${DAY[x.getDay()]}<small>${MON[x.getMonth()]} ${x.getDate()}</small></button>`; }).join('')}</div>
+    <div class="times">${times.map(s => `<button class="${s.fit === 'great' ? 'great' : ''}" data-p="time" data-s="${s.start}" aria-pressed="${s.start === pPick.start}">${s.fit === 'great' ? '<span class="dot"></span>' : ''}${tm(s.start)}</button>`).join('')}</div>
+    <p class="muted" style="font-size:13px"><span class="dot"></span>Green times are next to another lesson nearby. They help ${esc(P.teacher.name)} spend less time driving.</p>
+    ${pPick.start ? `<div class="card" style="margin-top:8px"><b>${esc(when(pPick.start))}</b><label style="margin-top:8px">Note (optional)<input id="pn" placeholder="Anything to know?"></label><p class="row" style="margin-bottom:0"><button class="btn primary" data-p="request">${P.teacher.bookingMode === 'instant' ? 'Book it' : 'Send request'}</button></p></div>` : ''}`;
+}
+async function parentClick(e) {
+  const b = e.target.closest('[data-p]'); if (!b) return; const d = b.dataset.p, id = b.dataset.id;
+  try {
+    if (d === 'confirm') { const r = await api('parentConfirm', id); flash = `Thank you! ${r.student}’s lesson on ${r.when} is confirmed.`; await refresh(); window.scrollTo(0, 0); }
+    if (d === 'stu') { pPick = { studentId: id, day: null, start: null, lessonId: null }; renderParent(); }
+    if (d === 'day') { pPick.day = b.dataset.d; pPick.start = null; drawSlots(); }
+    if (d === 'time') { pPick.start = b.dataset.s; drawSlots(); }
+    if (d === 'nomove') { pPick.lessonId = null; pPick.start = null; renderParent(); }
+    if (d === 'request') { const r = await api('parentRequest', { studentId: pPick.studentId, lessonId: pPick.lessonId, start: pPick.start, note: ($('#pn') || {}).value || '' }); flash = r.booked ? 'Booked! You’ll get a confirmation email.' : `Request sent. ${P.teacher.name} will confirm by email.`; pPick.start = null; pPick.lessonId = null; await refresh(); window.scrollTo(0, 0); }
+    if (d === 'change') changeModal(id);
+    if (d === 'copyz') copy(P.teacher.zelle);
+    if (d === 'paid') { await api('parentReportPayment', { amount: +$('#pa').value, method: $('#pm').value }); flash = 'Thanks! Your teacher will mark it received.'; await refresh(); window.scrollTo(0, 0); }
+  } catch (x) { toast(x.message || String(x)); }
+}
+function changeModal(id) {
+  const l = P.upcoming.find(x => x.id === id), hrs = (parse(l.start) - nowD()) / 3600000, late = hrs < +P.teacher.cancelNoticeHours;
+  modal(`<h3 style="font-size:22px">${esc(when(l.start))}</h3><p>Pick a new time, or cancel this lesson.</p>
+    <p class="row"><button class="btn primary" id="cmv">Pick a new time</button></p>
+    <h2>Cancel instead</h2>${late ? `<p class="warn">This is less than ${esc(P.teacher.cancelNoticeHours)} hours away. Per the studio policy it may still be billed.</p>` : ''}
+    <label>Reason (optional)<input id="cr" placeholder="Sick, schedule conflict"></label><p><button class="btn" id="cgo" style="color:var(--call)">Cancel this lesson</button></p>`,
+  ov => {
+    $('#cmv').onclick = () => { pPick = { studentId: l.studentId, lessonId: l.id, day: null, start: null }; closeModal(); renderParent(); $('#book').scrollIntoView({ behavior: 'smooth' }); };
+    $('#cgo').onclick = async () => { try { await api('parentCancel', id, $('#cr').value); flash = 'Cancelled. Your teacher has been told.'; closeModal(); await refresh(); window.scrollTo(0, 0); } catch (x) { toast(x.message); } };
+  });
+}
+
+// ---------- demo bar ----------
+function renderDemoBar() {
+  const bar = $('#demo'); if (LIVE) { bar.hidden = true; return; }
+  bar.hidden = false;
+  const fams = Demo.families(), off = Demo.offsetHours(), n = Demo.outbox().length;
+  bar.innerHTML = `<div class="bar"><a href="/downbeat/" style="font-weight:600;text-decoration:none">← Downbeat</a><b>Demo with sample families.</b>
+    ${role === 'parent' ? `<span>Viewing a family’s portal.</span><button class="btn small dark" data-d="teacher">Back to teacher view</button>` :
+      `<label class="row" style="font-weight:500;gap:6px">View as family <select id="dfam" style="width:auto;min-height:36px;padding:4px 8px">${['<option value="">Choose…</option>'].concat(fams.map(f => `<option value="${f.token}">${esc(f.guardian)}</option>`)).join('')}</select></label>
+       <button class="btn small" data-d="auto">Run hourly automation</button><button class="btn small" data-d="skip">Skip ahead 12 hours${off ? ` (now +${off}h)` : ''}</button>`}
+    <button class="btn small" data-d="out">Sent messages (${n})</button><span class="sp"></span><button class="btn small link" data-d="reset">Reset demo</button></div>`;
+}
+$('#demo').addEventListener('change', e => { if (e.target.id === 'dfam' && e.target.value) { role = 'parent'; token = e.target.value; pPick = { studentId: null }; flash = ''; refresh(); window.scrollTo(0, 0); } });
+$('#demo').addEventListener('click', async e => {
+  const b = e.target.closest('[data-d]'); if (!b) return; const d = b.dataset.d;
+  if (d === 'teacher') { role = 'teacher'; token = null; flash = ''; await refresh(); }
+  if (d === 'auto') { const r = await api('runAutomation'); toast(`Automation ran: ${r.sent} confirmation request${r.sent === 1 ? '' : 's'} sent, ${r.escalated} call alert${r.escalated === 1 ? '' : 's'}, ${r.completed} completed.`); await refresh(); }
+  if (d === 'skip') { Demo.advance(12); const r = await api('runAutomation'); toast(`Clock moved 12 hours. ${r.sent} sent, ${r.escalated} need a call, ${r.completed} completed.`); await refresh(); }
+  if (d === 'reset') { Demo.reset(); role = 'teacher'; token = null; view = 'today'; weekOff = 0; mapDay = null; toast('Demo reset.'); await refresh(); }
+  if (d === 'out') outboxModal();
+});
+function outboxModal() {
+  const o = Demo.outbox();
+  modal(`<h3 style="font-size:22px">Sent messages</h3><p class="muted">In the live version these go out through your Gmail (and texts through Twilio if you turn that on). Here they’re only shown.</p>
+    <div class="out">${o.map((m, i) => { const link = /\?t=([^&\s]+)&a=confirm&l=([^\s]+)/.exec(m.body); return `<div class="card"><div class="row"><b class="sp">${esc(m.subject || (m.type === 'sms' ? 'Text message' : 'Message'))}</b><span class="muted num">${esc(when(m.at))}</span></div>
+      <div class="muted">${m.type === 'teacherAlert' ? 'Alert to you' : m.type === 'sms' ? 'Text to ' : 'Email to '}${m.type === 'teacherAlert' ? '' : esc(m.to)}${m.note ? ' · ' + esc(m.note) : ''}</div><pre>${esc(m.body)}</pre>
+      ${link ? `<p class="row" style="margin:8px 0 0"><button class="btn small" data-tap="${esc(link[1])}|${esc(link[2])}">Pretend the family tapped Confirm</button></p>` : ''}</div>`; }).join('') || '<div class="empty">Nothing sent yet. Try “Run hourly automation”.</div>'}</div>`,
+  ov => ov.addEventListener('click', async e => {
+    const b = e.target.closest('[data-tap]'); if (!b) return; const [t, l] = b.dataset.tap.split('|');
+    try { const r = await Demo.call('parentConfirm', [l], 'parent', t); b.outerHTML = `<span class="ok">Confirmed: ${esc(r.student)}, ${esc(r.when)}</span>`; role === 'teacher' ? (S = await api('getTeacherState'), renderTeacher()) : null; } catch (x) { toast(x.message); }
+  }));
+}
+
+// ---------- start ----------
+if (!LIVE) { const h = (location.hash || '').slice(1); if (TABS.some(t => t[0] === h)) view = h; }
+refresh().catch(e => { $('#app').innerHTML = `<div class="empty">${esc(e.message || String(e))}</div>`; });
+}
+</script>
+</body>
+</html>
